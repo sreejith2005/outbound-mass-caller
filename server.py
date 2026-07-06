@@ -1411,6 +1411,10 @@ async def api_dispatch_call(req: CallRequest):
     try:
         await _require_active("outbound call")
         await _require_wallet_sufficient("outbound call")  # blocks MANAGED tenants with zero balance
+    except HTTPException as exc:
+        _debug_stages[room_name]["stage1"]["status"] = "failed"
+        _debug_stages[room_name]["exception"] = extract_exception_info(exc)
+        return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail, "room": room_name})
     except Exception as exc:
         _debug_stages[room_name]["stage1"]["status"] = "failed"
         _debug_stages[room_name]["exception"] = extract_exception_info(exc)
@@ -2477,7 +2481,8 @@ class ApiPoolEntryRequest(BaseModel):
     max_tenants: Optional[int] = None
 
 class AssignPoolRequest(BaseModel):
-    pool_id: str
+    pool_id: Optional[str] = None
+    pool_entry_id: Optional[str] = None
 
 
 # ── Billing Engine Phase 1 Endpoints ──────────────────────────────────────────
@@ -2592,8 +2597,11 @@ async def api_super_admin_get_health_summary():
 async def api_super_admin_assign_pool(tenant_id: str, req: AssignPoolRequest):
     _require_super_admin()
     from billing import assign_pool_to_tenant
+    pid = req.pool_id or req.pool_entry_id
+    if not pid:
+        raise HTTPException(400, "pool_id or pool_entry_id is required")
     try:
-        return await assign_pool_to_tenant(tenant_id, req.pool_id, get_current_user_email())
+        return await assign_pool_to_tenant(tenant_id, pid, get_current_user_email())
     except ValueError as exc:
         raise HTTPException(400, str(exc))
 
@@ -2636,6 +2644,136 @@ async def api_super_admin_get_tenant_assignments(tenant_id: str):
     _require_super_admin()
     from billing import get_tenant_assignments
     return await get_tenant_assignments(tenant_id)
+
+
+class TestCredentialsRequest(BaseModel):
+    provider: str
+    credentials: dict
+
+
+@app.post("/api/tenant/api-keys/test")
+async def api_test_tenant_credentials(req: TestCredentialsRequest):
+    from billing import PROVIDER_KEY_MAP
+    if req.provider not in PROVIDER_KEY_MAP:
+        raise HTTPException(400, f"Unsupported provider: {req.provider}")
+
+    from billing import (
+        _check_livekit_health,
+        _check_google_health,
+        _check_sip_health,
+        _check_smtp_health,
+    )
+
+    checkers = {
+        "livekit": _check_livekit_health,
+        "google": _check_google_health,
+        "sip": _check_sip_health,
+        "smtp": _check_smtp_health,
+    }
+
+    checker = checkers.get(req.provider)
+    if checker:
+        try:
+            status, detail = await checker(req.credentials)
+        except Exception as e:
+            status = "failed"
+            detail = f"Validation failed: {str(e)}"
+    else:
+        required_keys = PROVIDER_KEY_MAP.get(req.provider, [])
+        missing = [k for k in required_keys if not req.credentials.get(k)]
+        if missing:
+            status = "degraded"
+            detail = f"Missing credentials: {', '.join(missing)}"
+        else:
+            status = "healthy"
+            detail = f"All {len(required_keys)} credentials configured"
+
+    # Log the test result in audit logs
+    await audit_log("BYOK Keys Tested", get_current_tenant_id(), {"provider": req.provider, "status": status}, get_current_user_email())
+    return {"status": status, "detail": detail}
+
+
+@app.get("/api/billing/usage/aggregated")
+async def api_get_billing_usage_aggregated():
+    tenant_id = get_current_tenant_id()
+    db = await _adb()
+    try:
+        res = await db.table("usage_meters").select("*").eq("tenant_id", tenant_id).execute()
+        records = res.data or []
+        lifetime = {
+            "outbound_calls": sum(r.get("outbound_calls") or 0 for r in records),
+            "inbound_calls": sum(r.get("inbound_calls") or 0 for r in records),
+            "connected_calls": sum(r.get("connected_calls") or 0 for r in records),
+            "total_call_minutes": sum(float(r.get("total_call_minutes") or 0.0) for r in records),
+            "appointments_booked": sum(r.get("appointments_booked") or 0 for r in records),
+            "campaigns_run": sum(r.get("campaigns_run") or 0 for r in records),
+            "sms_sent": sum(r.get("sms_sent") or 0 for r in records),
+            "emails_sent": sum(r.get("emails_sent") or 0 for r in records),
+            "ai_minutes": sum(float(r.get("ai_minutes") or 0.0) for r in records),
+        }
+        from billing import _current_period, get_usage_summary
+        current_month = await get_usage_summary(tenant_id, _current_period())
+        return {
+            "current_month": current_month,
+            "lifetime": lifetime
+        }
+    except Exception as exc:
+        raise HTTPException(500, str(exc))
+
+
+@app.get("/api/super-admin/tenants/{tenant_id}/usage/aggregated")
+async def api_super_admin_get_usage_aggregated(tenant_id: str):
+    _require_super_admin()
+    db = await _adb()
+    try:
+        res = await db.table("usage_meters").select("*").eq("tenant_id", tenant_id).execute()
+        records = res.data or []
+        lifetime = {
+            "outbound_calls": sum(r.get("outbound_calls") or 0 for r in records),
+            "inbound_calls": sum(r.get("inbound_calls") or 0 for r in records),
+            "connected_calls": sum(r.get("connected_calls") or 0 for r in records),
+            "total_call_minutes": sum(float(r.get("total_call_minutes") or 0.0) for r in records),
+            "appointments_booked": sum(r.get("appointments_booked") or 0 for r in records),
+            "campaigns_run": sum(r.get("campaigns_run") or 0 for r in records),
+            "sms_sent": sum(r.get("sms_sent") or 0 for r in records),
+            "emails_sent": sum(r.get("emails_sent") or 0 for r in records),
+            "ai_minutes": sum(float(r.get("ai_minutes") or 0.0) for r in records),
+        }
+        from billing import _current_period, get_usage_summary
+        current_month = await get_usage_summary(tenant_id, _current_period())
+        return {
+            "current_month": current_month,
+            "lifetime": lifetime
+        }
+    except Exception as exc:
+        raise HTTPException(500, str(exc))
+
+
+
+@app.get("/api/super-admin/api-pool/{pool_id}/assignments")
+async def api_super_admin_get_pool_assignments(pool_id: str):
+    _require_super_admin()
+    db = await _adb()
+    try:
+        # Fetch assignments for this pool
+        res = await db.table("tenant_api_assignments").select("*").eq("pool_id", pool_id).execute()
+        assignments = res.data or []
+        
+        # Enrich with tenant name and billing mode
+        enriched = []
+        for a in assignments:
+            tenant_id = a.get("tenant_id")
+            tenant_res = await db.table("tenants").select("company_name, billing_mode").eq("id", tenant_id).maybe_single().execute()
+            if tenant_res and tenant_res.data:
+                a["tenant_name"] = tenant_res.data.get("company_name")
+                a["billing_mode"] = tenant_res.data.get("billing_mode")
+            else:
+                a["tenant_name"] = "Unknown"
+                a["billing_mode"] = "UNKNOWN"
+            enriched.append(a)
+        return enriched
+    except Exception as exc:
+        raise HTTPException(500, str(exc))
 
 
 if __name__ == "__main__":

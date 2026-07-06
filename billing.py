@@ -531,6 +531,27 @@ async def update_api_pool_entry(
     if not payload:
         return None
 
+    # Enable / disable protection
+    if "is_active" in payload and not payload["is_active"]:
+        # Check if tenants are assigned to this key
+        assigns = await db.table("tenant_api_assignments").select("id").eq("pool_id", pool_id).execute()
+        if assigns.data:
+            raise ValueError(f"Cannot disable: {len(assigns.data)} tenant(s) still assigned. Reassign them first.")
+        
+        # Check if it is the default key for the provider
+        current_entry = await db.table("api_pool").select("is_default, provider").eq("id", pool_id).maybe_single().execute()
+        if current_entry and current_entry.data and current_entry.data.get("is_default"):
+            raise ValueError("Cannot disable: This is the default API key for this provider. Assign another key as default first.")
+
+    if "is_default" in payload and not payload["is_default"]:
+        # Check if this is the only default key for this provider
+        current_entry = await db.table("api_pool").select("provider, is_default").eq("id", pool_id).maybe_single().execute()
+        if current_entry and current_entry.data and current_entry.data.get("is_default"):
+            provider = current_entry.data.get("provider")
+            other_defaults = await db.table("api_pool").select("id").eq("provider", provider).eq("is_default", True).neq("id", pool_id).execute()
+            if not other_defaults.data:
+                raise ValueError("Cannot remove default status: Each provider must have exactly one default key. Assign another key as default first.")
+
     if "credentials" in payload and isinstance(payload["credentials"], dict):
         # Merge: existing credentials + updates (allows partial credential updates)
         existing = await db.table("api_pool").select("credentials, provider").eq(
@@ -575,7 +596,7 @@ async def update_api_pool_entry(
 
 
 async def delete_api_pool_entry(pool_id: str, user_email: str = "") -> bool:
-    """Delete an API pool entry. Fails if tenants are still assigned."""
+    """Delete an API pool entry. Fails if tenants are still assigned or if it's default."""
     from db import _adb
     db = await _adb()
 
@@ -588,6 +609,11 @@ async def delete_api_pool_entry(pool_id: str, user_email: str = "") -> bool:
             f"Cannot delete: {len(assigns.data)} tenant(s) still assigned. "
             "Unassign all tenants first."
         )
+
+    # Check if default
+    current_entry = await db.table("api_pool").select("is_default, provider").eq("id", pool_id).maybe_single().execute()
+    if current_entry and current_entry.data and current_entry.data.get("is_default"):
+        raise ValueError("Cannot delete: This is the default API key for this provider. Assign another key as default first.")
 
     result = await db.table("api_pool").delete().eq("id", pool_id).execute()
     if not (result.data or []):
@@ -882,6 +908,9 @@ async def resolve_credential_from_pool(
         # Get tenant to check billing mode
         tenant = await get_tenant(tenant_id)
         billing_mode = tenant.get("billing_mode", "MANAGED") if tenant else "MANAGED"
+
+        if billing_mode == "BYOK":
+            return None
 
         # 1. Check tenant-specific assignment
         assign_res = await db.table("tenant_api_assignments").select(

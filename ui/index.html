@@ -1070,169 +1070,249 @@ Thank you,
 </div>
 
 <!-- ══════════════════ SETTINGS ══════════════════ -->
-<div id="tab-settings" class="tab-panel"><div class="section-label">Settings</div>
-  <div id="settings-hub" class="settings-hub">
-    <div class="settings-card"><div class="settings-card-head"><h3>LiveKit Cloud</h3><span id="hub-livekit" class="cfg-badge cfg-missing">!</span></div><p>Room dispatch, agent jobs, and SIP trunk integration.</p><button class="btn btn-secondary btn-sm" onclick="openSettingsPanel('livekit')">Open</button></div>
-    <div class="settings-card"><div class="settings-card-head"><h3>Google Gemini</h3><span id="hub-gemini" class="cfg-badge cfg-missing">!</span></div><p>Realtime model, API key, voice, and speaking mode.</p><button class="btn btn-secondary btn-sm" onclick="openSettingsPanel('gemini')">Open</button></div>
-    <div class="settings-card"><div class="settings-card-head"><h3>SIP / Telephony</h3><span id="hub-sip" class="cfg-badge cfg-missing">!</span></div><p>Vobiz credentials, outbound number, trunk, and transfer number.</p><button class="btn btn-secondary btn-sm" onclick="openSettingsPanel('sip')">Open</button></div>
-    <div class="settings-card"><div class="settings-card-head"><h3>Twilio SMS</h3><span id="hub-twilio" class="cfg-badge cfg-missing">!</span></div><p>Optional confirmation text messaging credentials.</p><button class="btn btn-secondary btn-sm" onclick="openSettingsPanel('twilio')">Open</button></div>
-    <div class="settings-card"><div class="settings-card-head"><h3>Google Calendar</h3><span id="hub-gcal" class="cfg-badge cfg-missing">!</span></div><p>Service account, calendar ID, and appointment slot duration.</p><button class="btn btn-secondary btn-sm" onclick="openSettingsPanel('gcal')">Open</button></div>
-    <div class="settings-card"><div class="settings-card-head"><h3>Supabase / Storage</h3><span id="hub-storage" class="cfg-badge cfg-missing">!</span></div><p>Database connection and recording storage settings.</p><button class="btn btn-secondary btn-sm" onclick="openSettingsPanel('storage')">Open</button></div>
-    <div class="settings-card"><div class="settings-card-head"><h3>Email Settings</h3><span id="hub-email" class="cfg-badge cfg-missing">!</span></div><p>SMTP host, port, username, password, and sender settings.</p><button class="btn btn-secondary btn-sm" onclick="openSettingsPanel('email')">Open</button></div>
-    <div class="settings-card"><div class="settings-card-head"><h3>Admin Security</h3><span id="hub-admin" class="cfg-badge cfg-missing">!</span></div><p>Change the shared dashboard admin token.</p><button class="btn btn-secondary btn-sm" onclick="openSettingsPanel('admin')">Open</button></div>
-    <div class="settings-card"><div class="settings-card-head"><h3>Advanced / Optional</h3><span id="hub-advanced" class="cfg-badge cfg-missing">!</span></div><p>Cal.com, Deepgram, and tool availability controls.</p><button class="btn btn-secondary btn-sm" onclick="openSettingsPanel('advanced')">Open</button></div>
+<div id="tab-settings" class="tab-panel">
+  <div class="section-label">Settings & Integrations</div>
+  
+  <!-- Settings Load Error View -->
+  <div id="settings-load-error" style="display:none; background:#fee2e2; border:1px solid #fca5a5; padding:18px; border-radius:8px; color:#991b1b; margin-bottom:20px; font-size:14px">
+    <strong>Failed to load settings</strong><br>
+    <span id="settings-error-text">Network error loading configuration from the server.</span>
+    <br><br>
+    <button class="btn btn-secondary btn-sm" onclick="loadSettings()">Retry</button>
   </div>
-  <div id="settings-panels" class="settings-grid settings-panels">
-    <div class="settings-section settings-panel" data-settings-panel="livekit">
-      <div class="card-title">LiveKit Cloud</div>
-      <div class="form-row">
-        <div class="form-group"><label>LiveKit URL <span id="cfg-lk-url" class="cfg-badge"></span></label><input id="s-lk-url" type="text" placeholder="wss://your-project.livekit.cloud"/></div>
-        <div class="form-group"><label>API Key <span id="cfg-lk-key" class="cfg-badge"></span></label><input id="s-lk-key" type="text" placeholder="APIxxxx"/></div>
-        <div class="form-group"><label>API Secret <span id="cfg-lk-secret" class="cfg-badge"></span></label><div class="pass-wrap"><input id="s-lk-secret" type="password" placeholder="********"/><button class="eye-btn" onclick="togglePass('s-lk-secret',this)">👁</button></div></div>
-      </div>
-      <button class="btn btn-secondary btn-sm" onclick="saveGroup('livekit',this)">Save LiveKit</button>
+
+  <!-- Managed Settings View -->
+  <div id="managed-settings-view" style="display:none">
+    <div style="background:#eff6ff; border:1px solid #bfdbfe; padding:18px; border-radius:8px; color:#1e40af; margin-bottom:20px; font-size:14px">
+      <strong>MANAGED Billing Mode is Active</strong><br>
+      This workspace is running in Managed mode. Outbound call routing, calendar synchronization, and email notifications use Autonova system central credentials managed by the Super Admin. Tenant key editing is disabled.
+      <br><br>
+      To change the billing mode or manage wallet balance, go to the <a href="#" onclick="switchTab('billing'); return false;" style="text-decoration:underline; font-weight:600; color:#1d4ed8;">Billing & Wallet Management</a> tab.
     </div>
-    <div class="settings-section settings-panel" data-settings-panel="gemini">
-      <div class="card-title">Google Gemini</div>
-      <div class="form-row">
-        <div class="form-group"><label>API Key <span id="cfg-gapi" class="cfg-badge"></span></label><div class="pass-wrap"><input id="s-gapi" type="password" placeholder="AIzaSy..."/><button class="eye-btn" onclick="togglePass('s-gapi',this)">👁</button></div></div>
-        <div class="form-group"><label>Model</label>
-          <select id="s-gmodel">
-            <option value="gemini-3.1-flash-live-preview">gemini-3.1-flash-live-preview </option>
-            <option value="gemini-2.5-flash-native-audio-preview-12-2025">gemini-2.5-flash-native-audio-preview</option>
-          </select>
+    <div class="card">
+      <div class="card-title">Assigned API Pool Key Details</div>
+      <div class="tbl-wrap" style="margin-top:10px">
+        <table style="width:100%">
+          <thead>
+            <tr>
+              <th>Provider</th>
+              <th>Assigned Pool Key</th>
+              <th>Health Status</th>
+              <th>Default Status</th>
+              <th>Assigned By</th>
+            </tr>
+          </thead>
+          <tbody id="tenant-managed-pool-tbody">
+            <tr class="empty-row"><td colspan="5">Loading central assignments...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- BYOK Settings View -->
+  <div id="byok-settings-view" style="display:none">
+    <div id="settings-hub" class="settings-hub">
+      <div class="settings-card"><div class="settings-card-head"><h3>LiveKit Cloud</h3><span id="hub-livekit" class="cfg-badge cfg-missing">!</span></div><p>Room dispatch, agent jobs, and SIP trunk integration.</p><button class="btn btn-secondary btn-sm" onclick="openSettingsPanel('livekit')">Open</button></div>
+      <div class="settings-card"><div class="settings-card-head"><h3>Google Gemini</h3><span id="hub-gemini" class="cfg-badge cfg-missing">!</span></div><p>Realtime model, API key, voice, and speaking mode.</p><button class="btn btn-secondary btn-sm" onclick="openSettingsPanel('gemini')">Open</button></div>
+      <div class="settings-card"><div class="settings-card-head"><h3>SIP / Telephony</h3><span id="hub-sip" class="cfg-badge cfg-missing">!</span></div><p>Vobiz credentials, outbound number, trunk, and transfer number.</p><button class="btn btn-secondary btn-sm" onclick="openSettingsPanel('sip')">Open</button></div>
+      <div class="settings-card"><div class="settings-card-head"><h3>Twilio SMS</h3><span id="hub-twilio" class="cfg-badge cfg-missing">!</span></div><p>Optional confirmation text messaging credentials.</p><button class="btn btn-secondary btn-sm" onclick="openSettingsPanel('twilio')">Open</button></div>
+      <div class="settings-card"><div class="settings-card-head"><h3>Google Calendar</h3><span id="hub-gcal" class="cfg-badge cfg-missing">!</span></div><p>Service account, calendar ID, and appointment slot duration.</p><button class="btn btn-secondary btn-sm" onclick="openSettingsPanel('gcal')">Open</button></div>
+      <div class="settings-card"><div class="settings-card-head"><h3>Supabase / Storage</h3><span id="hub-storage" class="cfg-badge cfg-missing">!</span></div><p>Database connection and recording storage settings.</p><button class="btn btn-secondary btn-sm" onclick="openSettingsPanel('storage')">Open</button></div>
+      <div class="settings-card"><div class="settings-card-head"><h3>Email Settings</h3><span id="hub-email" class="cfg-badge cfg-missing">!</span></div><p>SMTP host, port, username, password, and sender settings.</p><button class="btn btn-secondary btn-sm" onclick="openSettingsPanel('email')">Open</button></div>
+      <div class="settings-card"><div class="settings-card-head"><h3>Admin Security</h3><span id="hub-admin" class="cfg-badge cfg-missing">!</span></div><p>Change the shared dashboard admin token.</p><button class="btn btn-secondary btn-sm" onclick="openSettingsPanel('admin')">Open</button></div>
+      <div class="settings-card"><div class="settings-card-head"><h3>Advanced / Optional</h3><span id="hub-advanced" class="cfg-badge cfg-missing">!</span></div><p>Cal.com, Deepgram, and tool availability controls.</p><button class="btn btn-secondary btn-sm" onclick="openSettingsPanel('advanced')">Open</button></div>
+    </div>
+    
+    <div id="settings-panels" class="settings-grid settings-panels">
+      <div class="settings-section settings-panel" data-settings-panel="livekit">
+        <div class="card-title">LiveKit Realtime Cloud</div>
+        <div class="form-row">
+          <div class="form-group"><label>LiveKit URL <span id="cfg-lk-url" class="cfg-badge"></span></label><input id="s-lk-url" type="text" placeholder="wss://your-project.livekit.cloud"/></div>
+          <div class="form-group"><label>API Key <span id="cfg-lk-key" class="cfg-badge"></span></label><input id="s-lk-key" type="text" placeholder="APIxxxx"/></div>
+          <div class="form-group"><label>API Secret <span id="cfg-lk-secret" class="cfg-badge"></span></label><div class="pass-wrap"><input id="s-lk-secret" type="password" placeholder="********"/><button class="eye-btn" onclick="togglePass('s-lk-secret',this)">👁</button></div></div>
         </div>
-        <div class="form-group"><label>TTS Voice</label>
-          <select id="s-gvoice">
-            <optgroup label="Female voices">
-              <option value="Aoede">Aoede </option><option value="Achernar">Achernar</option><option value="Autonoe">Autonoe</option><option value="Callirrhoe">Callirrhoe</option><option value="Despina">Despina</option><option value="Erinome">Erinome</option><option value="Gacrux">Gacrux</option><option value="Kore">Kore</option><option value="Laomedeia">Laomedeia</option><option value="Leda">Leda</option><option value="Pulcherrima">Pulcherrima</option><option value="Sulafat">Sulafat</option><option value="Vindemiatrix">Vindemiatrix</option><option value="Zephyr">Zephyr</option>
-            </optgroup>
-            <optgroup label="Male voices">
-              <option value="Achird">Achird</option><option value="Algenib">Algenib</option><option value="Algieba">Algieba</option><option value="Alnilam">Alnilam</option><option value="Charon">Charon</option><option value="Enceladus">Enceladus</option><option value="Fenrir">Fenrir</option><option value="Iapetus">Iapetus</option><option value="Orus">Orus</option><option value="Perseus">Perseus</option><option value="Puck">Puck</option><option value="Rasalgethi">Rasalgethi</option><option value="Sadachbia">Sadachbia</option><option value="Sadaltager">Sadaltager</option><option value="Schedar">Schedar</option><option value="Umbriel">Umbriel</option><option value="Zubenelgenubi">Zubenelgenubi</option>
-            </optgroup>
-          </select>
-        </div>
-        <div class="form-group"><label>Realtime Mode</label>
-          <select id="s-realtime"><option value="true">Gemini Live (Realtime)</option><option value="false">Pipeline (STT+LLM)</option></select>
-        </div>
-      </div>
-      <button class="btn btn-secondary btn-sm" onclick="saveGroup('gemini',this)">Save Gemini</button>
-    </div>
-    <div class="settings-section settings-panel" data-settings-panel="sip">
-      <div class="card-title">SIP / Telephony</div>
-      <div class="form-row">
-        <div class="form-group"><label>SIP Domain <span id="cfg-sip-domain" class="cfg-badge"></span></label><input id="s-sip-domain" type="text" placeholder="xxx.sip.vobiz.ai"/></div>
-        <div class="form-group"><label>Username <span id="cfg-sip-user" class="cfg-badge"></span></label><input id="s-sip-user" type="text"/></div>
-        <div class="form-group"><label>Password <span id="cfg-sip-pass" class="cfg-badge"></span></label><div class="pass-wrap"><input id="s-sip-pass" type="password"/><button class="eye-btn" onclick="togglePass('s-sip-pass',this)">👁</button></div></div>
-        <div class="form-group"><label>Outbound Number <span id="cfg-sip-num" class="cfg-badge"></span></label><input id="s-sip-num" type="tel" placeholder="+919876543210"/></div>
-        <div class="form-group"><label>Trunk ID <span id="cfg-trunk" class="cfg-badge"></span></label><input id="s-trunk" type="text" placeholder="ST_xxxx"/></div>
-        <div class="form-group"><label>Transfer Number</label><input id="s-transfer" type="tel" placeholder="+919876543210"/></div>
-      </div>
-      <div class="btn-group">
-        <button class="btn btn-secondary btn-sm" onclick="saveGroup('vobiz',this)">Save SIP</button>
-        <button class="btn btn-primary btn-sm" onclick="createSIPTrunk()">Create SIP Trunk in LiveKit</button>
-      </div>
-      <div id="trunk-result" style="margin-top:8px;font-size:12px;color:var(--accent)"></div>
-    </div>
-    <div class="settings-section settings-panel" data-settings-panel="twilio">
-      <div class="card-title">Twilio SMS</div>
-      <div class="form-row">
-        <div class="form-group"><label>Account SID <span id="cfg-twilio-sid" class="cfg-badge"></span></label><input id="s-twilio-sid" type="text" placeholder="ACxxxx"/></div>
-        <div class="form-group"><label>Auth Token <span id="cfg-twilio-tok" class="cfg-badge"></span></label><div class="pass-wrap"><input id="s-twilio-tok" type="password"/><button class="eye-btn" onclick="togglePass('s-twilio-tok',this)">👁</button></div></div>
-        <div class="form-group"><label>From Number</label><input id="s-twilio-from" type="tel" placeholder="+1234567890"/></div>
-      </div>
-      <button class="btn btn-secondary btn-sm" onclick="saveGroup('twilio',this)">Save Twilio</button>
-    </div>
-    <div class="settings-section settings-panel" data-settings-panel="storage">
-      <div class="card-title">Storage</div>
-      <div class="form-row">
-        <div class="form-group"><label>Supabase URL <span id="cfg-supa-url" class="cfg-badge"></span></label><input id="s-supa-url" type="text" placeholder="https://...supabase.co"/></div>
-        <div class="form-group"><label>Service Role Key <span id="cfg-supa-key" class="cfg-badge"></span></label><div class="pass-wrap"><input id="s-supa-key" type="password"/><button class="eye-btn" onclick="togglePass('s-supa-key',this)">Show</button></div><div class="helper-text">Keep this secret. Used by the backend only.</div></div>
-        <div class="form-group"><label>Access Key ID <span id="cfg-s3-key" class="cfg-badge"></span></label><input id="s-s3-key" type="text"/></div>
-        <div class="form-group"><label>Secret Access Key <span id="cfg-s3-secret" class="cfg-badge"></span></label><div class="pass-wrap"><input id="s-s3-secret" type="password"/><button class="eye-btn" onclick="togglePass('s-s3-secret',this)">👁</button></div></div>
-        <div class="form-group"><label>Endpoint URL</label><input id="s-s3-endpoint" type="text" placeholder="https://...supabase.co/storage/v1/s3"/></div>
-        <div class="form-group"><label>Region</label><input id="s-s3-region" type="text" placeholder="ap-northeast-1"/></div>
-        <div class="form-group"><label>Bucket</label><input id="s-s3-bucket" type="text" placeholder="call-recordings"/></div>
-      </div>
-      <button class="btn btn-secondary btn-sm" onclick="saveGroup('s3',this)">Save Storage</button>
-    </div>
-    <div class="settings-section settings-panel" data-settings-panel="advanced">
-      <div class="card-title">Cal.com</div>
-      <div class="form-row">
-        <div class="form-group"><label>API Key <span id="cfg-cal-key" class="cfg-badge"></span></label><div class="pass-wrap"><input id="s-cal-key" type="password" placeholder="cal_live_xxxx"/><button class="eye-btn" onclick="togglePass('s-cal-key',this)">👁</button></div></div>
-        <div class="form-group"><label>Event Type ID</label><input id="s-cal-event" type="text" placeholder="123456"/></div>
-        <div class="form-group"><label>Timezone</label><input id="s-cal-tz" type="text" placeholder="Asia/Kolkata" value="Asia/Kolkata"/></div>
-      </div>
-      <button class="btn btn-secondary btn-sm" onclick="saveGroup('calcom',this)">Save Cal.com</button>
-    </div>
-    <div class="settings-section settings-panel" data-settings-panel="gcal">
-      <div class="card-title">Google Calendar</div>
-      <div class="form-row">
-        <div class="form-group">
-          <label>Service Account JSON <span id="cfg-gcal-json" class="cfg-badge"></span></label>
-          <div class="pass-wrap"><input id="s-gcal-json" type="password" placeholder='{"type":"service_account", ...}'/><button class="eye-btn" onclick="togglePass('s-gcal-json',this)">Show</button></div>
-          <div class="helper-text">Paste service account JSON. Keep this secret.</div>
-        </div>
-        <div class="form-group">
-          <label>Calendar ID <span id="cfg-gcal-id" class="cfg-badge"></span></label>
-          <input id="s-gcal-id" type="text" placeholder="primary or calendar@example.com"/>
-          <div class="helper-text">Calendar ID, usually an email address or calendar ID.</div>
-        </div>
-        <div class="form-group">
-          <label>Slot Duration</label>
-          <input id="s-gcal-duration" type="number" min="5" step="5" placeholder="30"/>
-          <div class="helper-text">Slot duration in minutes.</div>
+        <div style="display:flex; gap:10px; align-items:center;">
+          <button class="btn btn-secondary btn-sm" onclick="saveGroup('livekit',this)">Save LiveKit</button>
+          <button class="btn btn-secondary btn-sm" onclick="testBYOKConnection('livekit',this)">Test Connection</button>
+          <span id="byok-test-status-livekit" style="font-size:12px; font-weight:600"></span>
         </div>
       </div>
-      <button class="btn btn-secondary btn-sm" onclick="saveGroup('gcal',this)">Save Google Calendar</button>
+      
+      <div class="settings-section settings-panel" data-settings-panel="gemini">
+        <div class="card-title">Google Gemini</div>
+        <div class="form-row">
+          <div class="form-group"><label>API Key <span id="cfg-gapi" class="cfg-badge"></span></label><div class="pass-wrap"><input id="s-gapi" type="password" placeholder="AIzaSy..."/><button class="eye-btn" onclick="togglePass('s-gapi',this)">👁</button></div></div>
+          <div class="form-group"><label>Model</label>
+            <select id="s-gmodel">
+              <option value="gemini-3.1-flash-live-preview">gemini-3.1-flash-live-preview</option>
+              <option value="gemini-2.5-flash-native-audio-preview-12-2025">gemini-2.5-flash-native-audio-preview</option>
+            </select>
+          </div>
+          <div class="form-group"><label>TTS Voice</label>
+            <select id="s-gvoice">
+              <optgroup label="Female voices">
+                <option value="Aoede">Aoede</option><option value="Achernar">Achernar</option><option value="Autonoe">Autonoe</option><option value="Callirrhoe">Callirrhoe</option><option value="Despina">Despina</option><option value="Erinome">Erinome</option><option value="Gacrux">Gacrux</option><option value="Kore">Kore</option><option value="Laomedeia">Laomedeia</option><option value="Leda">Leda</option><option value="Pulcherrima">Pulcherrima</option><option value="Sulafat">Sulafat</option><option value="Vindemiatrix">Vindemiatrix</option><option value="Zephyr">Zephyr</option>
+              </optgroup>
+              <optgroup label="Male voices">
+                <option value="Achird">Achird</option><option value="Algenib">Algenib</option><option value="Algieba">Algieba</option><option value="Alnilam">Alnilam</option><option value="Charon">Charon</option><option value="Enceladus">Enceladus</option><option value="Fenrir">Fenrir</option><option value="Iapetus">Iapetus</option><option value="Orus">Orus</option><option value="Perseus">Perseus</option><option value="Puck">Puck</option><option value="Rasalgethi">Rasalgethi</option><option value="Sadachbia">Sadachbia</option><option value="Sadaltager">Sadaltager</option><option value="Schedar">Schedar</option><option value="Umbriel">Umbriel</option><option value="Zubenelgenubi">Zubenelgenubi</option>
+              </optgroup>
+            </select>
+          </div>
+          <div class="form-group"><label>Realtime Mode</label>
+            <select id="s-realtime"><option value="true">Gemini Live (Realtime)</option><option value="false">Pipeline (STT+LLM)</option></select>
+          </div>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center;">
+          <button class="btn btn-secondary btn-sm" onclick="saveGroup('gemini',this)">Save Gemini</button>
+          <button class="btn btn-secondary btn-sm" onclick="testBYOKConnection('google',this)">Test Connection</button>
+          <span id="byok-test-status-google" style="font-size:12px; font-weight:600"></span>
+        </div>
+      </div>
+      
+      <div class="settings-section settings-panel" data-settings-panel="sip">
+        <div class="card-title">SIP / Telephony</div>
+        <div class="form-row">
+          <div class="form-group"><label>SIP Domain <span id="cfg-sip-domain" class="cfg-badge"></span></label><input id="s-sip-domain" type="text" placeholder="xxx.sip.vobiz.ai"/></div>
+          <div class="form-group"><label>Username <span id="cfg-sip-user" class="cfg-badge"></span></label><input id="s-sip-user" type="text"/></div>
+          <div class="form-group"><label>Password <span id="cfg-sip-pass" class="cfg-badge"></span></label><div class="pass-wrap"><input id="s-sip-pass" type="password"/><button class="eye-btn" onclick="togglePass('s-sip-pass',this)">👁</button></div></div>
+          <div class="form-group"><label>Outbound Number <span id="cfg-sip-num" class="cfg-badge"></span></label><input id="s-sip-num" type="tel" placeholder="+919876543210"/></div>
+          <div class="form-group"><label>Trunk ID <span id="cfg-trunk" class="cfg-badge"></span></label><input id="s-trunk" type="text" placeholder="ST_xxxx"/></div>
+          <div class="form-group"><label>Transfer Number</label><input id="s-transfer" type="tel" placeholder="+919876543210"/></div>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <div style="display:flex; gap:10px; align-items:center;">
+            <button class="btn btn-secondary btn-sm" onclick="saveGroup('vobiz',this)">Save SIP</button>
+            <button class="btn btn-secondary btn-sm" onclick="testBYOKConnection('sip',this)">Test Connection</button>
+            <span id="byok-test-status-sip" style="font-size:12px; font-weight:600"></span>
+          </div>
+          <div class="btn-group" style="margin-top:5px">
+            <button class="btn btn-primary btn-sm" onclick="createSIPTrunk()">Create SIP Trunk in LiveKit</button>
+          </div>
+          <div id="trunk-result" style="margin-top:8px;font-size:12px;color:var(--accent)"></div>
+        </div>
+      </div>
+      
+      <div class="settings-section settings-panel" data-settings-panel="twilio">
+        <div class="card-title">Twilio SMS</div>
+        <div class="form-row">
+          <div class="form-group"><label>Account SID <span id="cfg-twilio-sid" class="cfg-badge"></span></label><input id="s-twilio-sid" type="text" placeholder="ACxxxx"/></div>
+          <div class="form-group"><label>Auth Token <span id="cfg-twilio-tok" class="cfg-badge"></span></label><div class="pass-wrap"><input id="s-twilio-tok" type="password"/><button class="eye-btn" onclick="togglePass('s-twilio-tok',this)">👁</button></div></div>
+          <div class="form-group"><label>From Number</label><input id="s-twilio-from" type="tel" placeholder="+1234567890"/></div>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center;">
+          <button class="btn btn-secondary btn-sm" onclick="saveGroup('twilio',this)">Save Twilio</button>
+          <button class="btn btn-secondary btn-sm" onclick="testBYOKConnection('twilio',this)">Test Connection</button>
+          <span id="byok-test-status-twilio" style="font-size:12px; font-weight:600"></span>
+        </div>
+      </div>
+      
+      <div class="settings-section settings-panel" data-settings-panel="storage">
+        <div class="card-title">Storage</div>
+        <div class="form-row">
+          <div class="form-group"><label>Supabase URL <span id="cfg-supa-url" class="cfg-badge"></span></label><input id="s-supa-url" type="text" placeholder="https://...supabase.co"/></div>
+          <div class="form-group"><label>Service Role Key <span id="cfg-supa-key" class="cfg-badge"></span></label><div class="pass-wrap"><input id="s-supa-key" type="password"/><button class="eye-btn" onclick="togglePass('s-supa-key',this)">Show</button></div><div class="helper-text">Keep this secret. Used by the backend only.</div></div>
+          <div class="form-group"><label>Access Key ID <span id="cfg-s3-key" class="cfg-badge"></span></label><input id="s-s3-key" type="text"/></div>
+          <div class="form-group"><label>Secret Access Key <span id="cfg-s3-secret" class="cfg-badge"></span></label><div class="pass-wrap"><input id="s-s3-secret" type="password"/><button class="eye-btn" onclick="togglePass('s-s3-secret',this)">👁</button></div></div>
+          <div class="form-group"><label>Endpoint URL</label><input id="s-s3-endpoint" type="text" placeholder="https://...supabase.co/storage/v1/s3"/></div>
+          <div class="form-group"><label>Region</label><input id="s-s3-region" type="text" placeholder="ap-northeast-1"/></div>
+          <div class="form-group"><label>Bucket</label><input id="s-s3-bucket" type="text" placeholder="call-recordings"/></div>
+        </div>
+        <button class="btn btn-secondary btn-sm" onclick="saveGroup('s3',this)">Save Storage</button>
+      </div>
+      
+      <div class="settings-section settings-panel" data-settings-panel="advanced">
+        <div class="card-title">Cal.com</div>
+        <div class="form-row">
+          <div class="form-group"><label>API Key <span id="cfg-cal-key" class="cfg-badge"></span></label><div class="pass-wrap"><input id="s-cal-key" type="password" placeholder="cal_live_xxxx"/><button class="eye-btn" onclick="togglePass('s-cal-key',this)">👁</button></div></div>
+          <div class="form-group"><label>Event Type ID</label><input id="s-cal-event" type="text" placeholder="123456"/></div>
+          <div class="form-group"><label>Timezone</label><input id="s-cal-tz" type="text" placeholder="Asia/Kolkata" value="Asia/Kolkata"/></div>
+        </div>
+        <button class="btn btn-secondary btn-sm" onclick="saveGroup('calcom',this)">Save Cal.com</button>
+      </div>
+      
+      <div class="settings-section settings-panel" data-settings-panel="gcal">
+        <div class="card-title">Google Calendar</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Service Account JSON <span id="cfg-gcal-json" class="cfg-badge"></span></label>
+            <div class="pass-wrap"><input id="s-gcal-json" type="password" placeholder='{"type":"service_account", ...}'/><button class="eye-btn" onclick="togglePass('s-gcal-json',this)">Show</button></div>
+            <div class="helper-text">Paste service account JSON. Keep this secret.</div>
+          </div>
+          <div class="form-group">
+            <label>Calendar ID <span id="cfg-gcal-id" class="cfg-badge"></span></label>
+            <input id="s-gcal-id" type="text" placeholder="primary or calendar@example.com"/>
+            <div class="helper-text">Calendar ID, usually an email address or calendar ID.</div>
+          </div>
+          <div class="form-group">
+            <label>Slot Duration</label>
+            <input id="s-gcal-duration" type="number" min="5" step="5" placeholder="30"/>
+            <div class="helper-text">Slot duration in minutes.</div>
+          </div>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center;">
+          <button class="btn btn-secondary btn-sm" onclick="saveGroup('gcal',this)">Save Google Calendar</button>
+          <button class="btn btn-secondary btn-sm" onclick="testBYOKConnection('calendar',this)">Test Connection</button>
+          <span id="byok-test-status-calendar" style="font-size:12px; font-weight:600"></span>
+        </div>
+      </div>
+      
+      <div class="settings-section settings-panel" data-settings-panel="email">
+        <div class="card-title">Email Settings</div>
+        <div class="form-row">
+          <div class="form-group"><label>SMTP Host <span id="cfg-smtp-host" class="cfg-badge"></span></label><input id="s-smtp-host" type="text" placeholder="smtp.gmail.com"/></div>
+          <div class="form-group"><label>SMTP Port <span id="cfg-smtp-port" class="cfg-badge"></span></label><input id="s-smtp-port" type="number" placeholder="587"/></div>
+          <div class="form-group"><label>SMTP Username <span id="cfg-smtp-username" class="cfg-badge"></span></label><input id="s-smtp-username" type="text" placeholder="user@example.com"/></div>
+          <div class="form-group"><label>SMTP Password <span id="cfg-smtp-password" class="cfg-badge"></span></label><div class="pass-wrap"><input id="s-smtp-password" type="password"/><button class="eye-btn" type="button" onclick="togglePass('s-smtp-password',this)">👁</button></div></div>
+          <div class="form-group"><label>From Email <span id="cfg-smtp-from" class="cfg-badge"></span></label><input id="s-smtp-from" type="email" placeholder="noreply@example.com"/></div>
+          <div class="form-group"><label>Display Name</label><input id="s-smtp-display-name" type="text" placeholder="AI Assistant"/></div>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center;">
+          <button class="btn btn-secondary btn-sm" onclick="saveGroup('email',this)">Save Email Settings</button>
+          <button class="btn btn-secondary btn-sm" onclick="testBYOKConnection('smtp',this)">Test Connection</button>
+          <span id="byok-test-status-smtp" style="font-size:12px; font-weight:600"></span>
+        </div>
+      </div>
+      
+      <div class="settings-section settings-panel" data-settings-panel="admin">
+        <div class="card-title">Admin Security</div>
+        <div class="helper-box" style="margin-bottom:14px"><strong>Admin token</strong><br>The current token is never shown. Changing it updates this browser session automatically.</div>
+        <div class="form-row">
+          <div class="form-group"><label>Status <span id="cfg-admin-token" class="cfg-badge"></span></label><input type="text" value="Configured token is masked" disabled/></div>
+          <div class="form-group"><label>Current Admin Token</label><input id="admin-current-token" type="password" autocomplete="current-password" placeholder="Required if already configured"/></div>
+          <div class="form-group"><label>New Admin Token</label><input id="admin-new-token" type="password" autocomplete="new-password" placeholder="At least 8 characters"/></div>
+          <div class="form-group"><label>Confirm New Token</label><input id="admin-confirm-token" type="password" autocomplete="new-password"/></div>
+        </div>
+        <div id="admin-token-err" class="inline-err"></div>
+        <button class="btn btn-secondary btn-sm" onclick="changeAdminToken(this)">Save Admin Token</button>
+      </div>
+      
+      <div class="settings-section settings-panel" data-settings-panel="advanced">
+        <div class="card-title">Tool Toggles</div>
+        <div class="form-row">
+          <div class="form-group"><label>Deepgram API Key <span id="cfg-deepgram" class="cfg-badge"></span></label><div class="pass-wrap"><input id="s-deepgram" type="password"/><button class="eye-btn" onclick="togglePass('s-deepgram',this)">Show</button></div></div>
+          <div class="form-group"><label>Default Business Name</label><input id="s-default-biz" type="text" placeholder="Wellness Clinic"/></div>
+          <div class="form-group"><label>Default Service Type</label><input id="s-default-svc" type="text" placeholder="Consultation"/></div>
+        </div>
+        <button class="btn btn-secondary btn-sm" style="margin-bottom:14px" onclick="saveGroup('advanced',this)">Save Advanced</button>
+        <div class="tool-grid">
+          <div class="check-row"><input type="checkbox" class="tool-cb mandatory-tool" value="check_availability" checked disabled/><label style="text-transform:none;letter-spacing:0;font-weight:400">check_availability · required</label></div>
+          <div class="check-row"><input type="checkbox" class="tool-cb mandatory-tool" value="book_appointment" checked disabled/><label style="text-transform:none;letter-spacing:0;font-weight:400">book_appointment · required</label></div>
+          <div class="check-row"><input type="checkbox" class="tool-cb mandatory-tool" value="end_call" checked disabled/><label style="text-transform:none;letter-spacing:0;font-weight:400">end_call · required</label></div>
+          <div class="check-row"><input type="checkbox" class="tool-cb" value="transfer_to_human" checked/><label style="text-transform:none;letter-spacing:0;font-weight:400">transfer_to_human</label></div>
+          <div class="check-row"><input type="checkbox" class="tool-cb" value="send_sms_confirmation" checked/><label style="text-transform:none;letter-spacing:0;font-weight:400">send_sms_confirmation</label></div>
+          <div class="check-row"><input type="checkbox" class="tool-cb" value="lookup_contact" checked/><label style="text-transform:none;letter-spacing:0;font-weight:400">lookup_contact</label></div>
+          <div class="check-row"><input type="checkbox" class="tool-cb" value="remember_details" checked/><label style="text-transform:none;letter-spacing:0;font-weight:400">remember_details</label></div>
+          <div class="check-row"><input type="checkbox" class="tool-cb" value="book_calcom" checked/><label style="text-transform:none;letter-spacing:0;font-weight:400">book_calcom</label></div>
+          <div class="check-row"><input type="checkbox" class="tool-cb" value="cancel_calcom" checked/><label style="text-transform:none;letter-spacing:0;font-weight:400">cancel_calcom</label></div>
+          <div class="check-row"><input type="checkbox" class="tool-cb" value="send_email"/><label style="text-transform:none;letter-spacing:0;font-weight:400">send_email</label></div>
+        </div>
+        <div class="helper-text">Required booking tools stay enabled for appointment workflows even if optional tools are disabled.</div>
+        <button class="btn btn-secondary btn-sm" onclick="saveToolToggles()">Save Tool Settings</button>
+      </div>
     </div>
-    <div class="settings-section settings-panel" data-settings-panel="email">
-      <div class="card-title">Email Settings</div>
-      <div class="form-row">
-        <div class="form-group"><label>SMTP Host <span id="cfg-smtp-host" class="cfg-badge"></span></label><input id="s-smtp-host" type="text" placeholder="smtp.gmail.com"/></div>
-        <div class="form-group"><label>SMTP Port <span id="cfg-smtp-port" class="cfg-badge"></span></label><input id="s-smtp-port" type="number" placeholder="587"/></div>
-        <div class="form-group"><label>SMTP Username <span id="cfg-smtp-username" class="cfg-badge"></span></label><input id="s-smtp-username" type="text" placeholder="user@example.com"/></div>
-        <div class="form-group"><label>SMTP Password <span id="cfg-smtp-password" class="cfg-badge"></span></label><div class="pass-wrap"><input id="s-smtp-password" type="password"/><button class="eye-btn" type="button" onclick="togglePass('s-smtp-password',this)">👁</button></div></div>
-        <div class="form-group"><label>From Email <span id="cfg-smtp-from" class="cfg-badge"></span></label><input id="s-smtp-from" type="email" placeholder="noreply@example.com"/></div>
-        <div class="form-group"><label>Display Name</label><input id="s-smtp-display-name" type="text" placeholder="AI Assistant"/></div>
-      </div>
-      <button class="btn btn-secondary btn-sm" onclick="saveGroup('email',this)">Save Email Settings</button>
-    </div>
-    <div class="settings-section settings-panel" data-settings-panel="admin">
-      <div class="card-title">Admin Security</div>
-      <div class="helper-box" style="margin-bottom:14px"><strong>Admin token</strong><br>The current token is never shown. Changing it updates this browser session automatically.</div>
-      <div class="form-row">
-        <div class="form-group"><label>Status <span id="cfg-admin-token" class="cfg-badge"></span></label><input type="text" value="Configured token is masked" disabled/></div>
-        <div class="form-group"><label>Current Admin Token</label><input id="admin-current-token" type="password" autocomplete="current-password" placeholder="Required if already configured"/></div>
-        <div class="form-group"><label>New Admin Token</label><input id="admin-new-token" type="password" autocomplete="new-password" placeholder="At least 8 characters"/></div>
-        <div class="form-group"><label>Confirm New Token</label><input id="admin-confirm-token" type="password" autocomplete="new-password"/></div>
-      </div>
-      <div id="admin-token-err" class="inline-err"></div>
-      <button class="btn btn-secondary btn-sm" onclick="changeAdminToken(this)">Save Admin Token</button>
-    </div>
-    <div class="settings-section settings-panel" data-settings-panel="advanced">
-      <div class="card-title">Tool Toggles</div>
-      <div class="form-row">
-        <div class="form-group"><label>Deepgram API Key <span id="cfg-deepgram" class="cfg-badge"></span></label><div class="pass-wrap"><input id="s-deepgram" type="password"/><button class="eye-btn" onclick="togglePass('s-deepgram',this)">Show</button></div></div>
-        <div class="form-group"><label>Default Business Name</label><input id="s-default-biz" type="text" placeholder="Wellness Clinic"/></div>
-        <div class="form-group"><label>Default Service Type</label><input id="s-default-svc" type="text" placeholder="Consultation"/></div>
-      </div>
-      <button class="btn btn-secondary btn-sm" style="margin-bottom:14px" onclick="saveGroup('advanced',this)">Save Advanced</button>
-      <div class="tool-grid">
-        <div class="check-row"><input type="checkbox" class="tool-cb mandatory-tool" value="check_availability" checked disabled/><label style="text-transform:none;letter-spacing:0;font-weight:400">check_availability · required</label></div>
-        <div class="check-row"><input type="checkbox" class="tool-cb mandatory-tool" value="book_appointment" checked disabled/><label style="text-transform:none;letter-spacing:0;font-weight:400">book_appointment · required</label></div>
-        <div class="check-row"><input type="checkbox" class="tool-cb mandatory-tool" value="end_call" checked disabled/><label style="text-transform:none;letter-spacing:0;font-weight:400">end_call · required</label></div>
-        <div class="check-row"><input type="checkbox" class="tool-cb" value="transfer_to_human" checked/><label style="text-transform:none;letter-spacing:0;font-weight:400">transfer_to_human</label></div>
-        <div class="check-row"><input type="checkbox" class="tool-cb" value="send_sms_confirmation" checked/><label style="text-transform:none;letter-spacing:0;font-weight:400">send_sms_confirmation</label></div>
-        <div class="check-row"><input type="checkbox" class="tool-cb" value="lookup_contact" checked/><label style="text-transform:none;letter-spacing:0;font-weight:400">lookup_contact</label></div>
-        <div class="check-row"><input type="checkbox" class="tool-cb" value="remember_details" checked/><label style="text-transform:none;letter-spacing:0;font-weight:400">remember_details</label></div>
-        <div class="check-row"><input type="checkbox" class="tool-cb" value="book_calcom" checked/><label style="text-transform:none;letter-spacing:0;font-weight:400">book_calcom</label></div>
-        <div class="check-row"><input type="checkbox" class="tool-cb" value="cancel_calcom" checked/><label style="text-transform:none;letter-spacing:0;font-weight:400">cancel_calcom</label></div>
-        <div class="check-row"><input type="checkbox" class="tool-cb" value="send_email"/><label style="text-transform:none;letter-spacing:0;font-weight:400">send_email</label></div>
-      </div>
-      <div class="helper-text">Required booking tools stay enabled for appointment workflows even if optional tools are disabled.</div>
-      <button class="btn btn-secondary btn-sm" onclick="saveToolToggles()">Save Tool Settings</button>
-    </div></div></div>
+  </div>
+</div>
 
 
 <div id="tab-inbound" class="tab-panel"><div class="section-label">Receptionist</div>
@@ -1339,21 +1419,28 @@ Thank you,
       
       <!-- Demo Add Credits Section -->
       <div id="billing-add-credits-wrap">
+        <div style="font-size: 11px; text-transform: uppercase; font-weight: 700; color: var(--muted); margin-bottom: 6px;">Demo / Sandbox Top-up</div>
         <form onsubmit="addBillingDemoCredits(event)">
           <div style="display: flex; gap: 8px;">
             <input type="number" id="billing-amount-input" placeholder="Amount (e.g. 500)" min="1" max="10000" style="padding: 8px 10px;" required/>
-            <button type="submit" class="btn btn-secondary" style="white-space: nowrap; padding: 8px 14px;">Add Credits</button>
+            <button type="submit" class="btn btn-secondary" style="white-space: nowrap; padding: 8px 14px;">Add Demo Credits</button>
           </div>
         </form>
       </div>
     </div>
 
     <!-- Usage Summary Card -->
-    <div class="card" style="flex: 1.2; min-height: 220px;">
-      <div class="card-title">Month-To-Date Platform Usage</div>
-      <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 10px;">
+    <div class="card" style="flex: 1.5; min-height: 220px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <div class="card-title">Platform Usage Statistics</div>
+        <select id="billing-usage-period" onchange="toggleUsagePeriod(this.value)" style="width:auto; padding:4px 8px; font-size:12px; border-radius:6px; border:1px solid var(--border)">
+          <option value="month">Current Month</option>
+          <option value="lifetime">Lifetime</option>
+        </select>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 10px;">
         <div class="kpi" style="min-height: 70px; padding: 10px 14px; background: var(--bg);">
-          <div class="kpi-label" style="font-size: 11px; margin-bottom: 4px;">Outbound Attempts</div>
+          <div class="kpi-label" style="font-size: 11px; margin-bottom: 4px;">Outbound Calls</div>
           <div class="kpi-value blue" id="billing-usage-outbound" style="font-size: 22px;">0</div>
         </div>
         <div class="kpi" style="min-height: 70px; padding: 10px 14px; background: var(--bg);">
@@ -1361,12 +1448,16 @@ Thank you,
           <div class="kpi-value green" id="billing-usage-connected" style="font-size: 22px;">0</div>
         </div>
         <div class="kpi" style="min-height: 70px; padding: 10px 14px; background: var(--bg);">
-          <div class="kpi-label" style="font-size: 11px; margin-bottom: 4px;">Total Call Minutes</div>
+          <div class="kpi-label" style="font-size: 11px; margin-bottom: 4px;">Total Minutes</div>
           <div class="kpi-value blue" id="billing-usage-minutes" style="font-size: 22px;">0.0m</div>
         </div>
         <div class="kpi" style="min-height: 70px; padding: 10px 14px; background: var(--bg);">
-          <div class="kpi-label" style="font-size: 11px; margin-bottom: 4px;">Appointments Booked</div>
+          <div class="kpi-label" style="font-size: 11px; margin-bottom: 4px;">Appointments</div>
           <div class="kpi-value green" id="billing-usage-bookings" style="font-size: 22px;">0</div>
+        </div>
+        <div class="kpi" style="min-height: 70px; padding: 10px 14px; background: var(--bg);">
+          <div class="kpi-label" style="font-size: 11px; margin-bottom: 4px;">Emails Sent</div>
+          <div class="kpi-value blue" id="billing-usage-emails" style="font-size: 22px;">0</div>
         </div>
       </div>
     </div>
@@ -1374,8 +1465,17 @@ Thank you,
 
   <!-- Transaction Ledger Card -->
   <div class="card">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
       <h3 class="card-title" style="margin:0">Transaction Ledger History</h3>
+      <div class="filters" style="display:flex; gap:6px; flex-wrap:wrap;" id="tx-filter-buttons-wrap">
+        <button class="btn btn-secondary btn-sm active" onclick="filterTransactions('all', this)">All</button>
+        <button class="btn btn-secondary btn-sm" onclick="filterTransactions('today', this)">Today</button>
+        <button class="btn btn-secondary btn-sm" onclick="filterTransactions('month', this)">This Month</button>
+        <button class="btn btn-secondary btn-sm" onclick="filterTransactions('credits', this)">Credits</button>
+        <button class="btn btn-secondary btn-sm" onclick="filterTransactions('debits', this)">Debits</button>
+        <button class="btn btn-secondary btn-sm" onclick="filterTransactions('calls', this)">Calls</button>
+        <button class="btn btn-secondary btn-sm" onclick="filterTransactions('topups', this)">Topups</button>
+      </div>
       <button class="btn btn-secondary btn-sm" onclick="loadBillingTab()">Refresh</button>
     </div>
     <div class="tbl-wrap">
@@ -1397,6 +1497,55 @@ Thank you,
     </div>
   </div>
 </div>
+
+<!-- Transaction Detail Modal
+<div class="modal-backdrop" id="tx-modal-backdrop" onclick="closeTxModal()"></div>
+<div class="modal" id="tx-modal" style="width: min(500px, 94vw); z-index: 1000;">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px">
+    <h3 class="modal-title" style="margin:0">Transaction Details</h3>
+    <button class="btn btn-secondary btn-sm" onclick="closeTxModal()" style="font-size:16px; padding:2px 8px; border:none; background:none; cursor:pointer;">&times;</button>
+  </div>
+  <div style="padding: 10px 0; font-size:13px">
+    <div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border)">
+      <strong>Transaction Date</strong>
+      <span id="tx-detail-date">-</span>
+    </div>
+    <div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border)">
+      <strong>Event Type</strong>
+      <span id="tx-detail-event" style="font-weight:600">-</span>
+    </div>
+    <div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border)">
+      <strong>Amount</strong>
+      <span id="tx-detail-amount" style="font-weight:600">-</span>
+    </div>
+    <div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border)">
+      <strong>Balance Before / After</strong>
+      <span><span id="tx-detail-before">-</span> / <span id="tx-detail-after">-</span></span>
+    </div>
+    <div id="tx-call-details" style="display:none; background:#f8fafc; padding:8px; border-radius:6px; margin:8px 0">
+      <div style="display:flex; justify-content:space-between; padding:4px 0;">
+        <strong>Call ID</strong>
+        <span id="tx-detail-callid" style="font-family:monospace; font-size:11px;">-</span>
+      </div>
+      <div style="display:flex; justify-content:space-between; padding:4px 0;">
+        <strong>Duration</strong>
+        <span id="tx-detail-duration">-</span>
+      </div>
+      <div style="display:flex; justify-content:space-between; padding:4px 0;">
+        <strong>Provider</strong>
+        <span id="tx-detail-provider" style="text-transform:uppercase;">-</span>
+      </div>
+      <div style="display:flex; justify-content:space-between; padding:4px 0;">
+        <strong>API Pool Key Used</strong>
+        <span id="tx-detail-pool">-</span>
+      </div>
+    </div>
+    <div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border)">
+      <strong>Description</strong>
+      <span id="tx-detail-desc">-</span>
+    </div>
+  </div>
+</div> -->
 
 
 <!-- LOGS ══════════════════ -->
@@ -2955,7 +3104,150 @@ function openSettingsPanel(name){_settingsSection=name;decorateSettingsPanels();
 function backToSettingsHub(){_settingsSection='hub';$('settings-hub').style.display='grid';$('settings-panels').classList.remove('open');document.querySelectorAll('.settings-panel').forEach(p=>p.classList.remove('active'))}
 function hubStatus(id,ok){const e=$(id);if(!e)return;e.textContent=ok?'Configured':'Missing';e.className='cfg-badge '+(ok?'cfg-ok':'cfg-missing')}
 function updateSettingsHub(s){hubStatus('hub-livekit',!!(s.LIVEKIT_URL?.configured&&s.LIVEKIT_API_KEY?.configured&&s.LIVEKIT_API_SECRET?.configured));hubStatus('hub-gemini',!!s.GOOGLE_API_KEY?.configured);hubStatus('hub-sip',!!(s.VOBIZ_SIP_DOMAIN?.configured&&s.VOBIZ_USERNAME?.configured&&s.VOBIZ_PASSWORD?.configured&&s.VOBIZ_OUTBOUND_NUMBER?.configured));hubStatus('hub-twilio',!!(s.TWILIO_ACCOUNT_SID?.configured&&s.TWILIO_AUTH_TOKEN?.configured));hubStatus('hub-gcal',!!(s.GOOGLE_CALENDAR_SERVICE_ACCOUNT_JSON?.configured&&s.GOOGLE_CALENDAR_ID?.configured));hubStatus('hub-storage',!!(s.SUPABASE_URL?.configured&&s.SUPABASE_SERVICE_KEY?.configured));hubStatus('hub-email',!!(s.SMTP_HOST?.configured&&s.SMTP_PORT?.configured&&s.SMTP_USERNAME?.configured&&s.SMTP_PASSWORD?.configured&&s.SMTP_FROM?.configured));hubStatus('hub-admin',!!s.ADMIN_TOKEN?.configured);hubStatus('hub-advanced',!!(s.CALCOM_API_KEY?.configured||s.DEEPGRAM_API_KEY?.configured))}
-async function loadSettings(){try{const s=await api('/api/settings'),fill=(id,k)=>{const e=$(id);if(e&&s[k])e.value=s[k].value||''},cfg=(id,k)=>{const e=$(id);if(!e)return;const ok=s[k]?.configured;e.textContent=ok?'OK':'!';e.className='cfg-badge '+(ok?'cfg-ok':'cfg-missing')};fill('s-lk-url','LIVEKIT_URL');cfg('cfg-lk-url','LIVEKIT_URL');fill('s-lk-key','LIVEKIT_API_KEY');cfg('cfg-lk-key','LIVEKIT_API_KEY');cfg('cfg-lk-secret','LIVEKIT_API_SECRET');cfg('cfg-gapi','GOOGLE_API_KEY');fill('s-gmodel','GEMINI_MODEL');fill('s-gvoice','GEMINI_TTS_VOICE');fill('s-realtime','USE_GEMINI_REALTIME');fill('s-sip-domain','VOBIZ_SIP_DOMAIN');cfg('cfg-sip-domain','VOBIZ_SIP_DOMAIN');fill('s-sip-user','VOBIZ_USERNAME');cfg('cfg-sip-user','VOBIZ_USERNAME');cfg('cfg-sip-pass','VOBIZ_PASSWORD');fill('s-sip-num','VOBIZ_OUTBOUND_NUMBER');cfg('cfg-sip-num','VOBIZ_OUTBOUND_NUMBER');fill('s-trunk','OUTBOUND_TRUNK_ID');cfg('cfg-trunk','OUTBOUND_TRUNK_ID');fill('s-transfer','DEFAULT_TRANSFER_NUMBER');fill('s-twilio-sid','TWILIO_ACCOUNT_SID');cfg('cfg-twilio-sid','TWILIO_ACCOUNT_SID');cfg('cfg-twilio-tok','TWILIO_AUTH_TOKEN');fill('s-twilio-from','TWILIO_FROM_NUMBER');fill('s-supa-url','SUPABASE_URL');cfg('cfg-supa-url','SUPABASE_URL');cfg('cfg-supa-key','SUPABASE_SERVICE_KEY');fill('s-s3-key','S3_ACCESS_KEY_ID');cfg('cfg-s3-key','S3_ACCESS_KEY_ID');cfg('cfg-s3-secret','S3_SECRET_ACCESS_KEY');fill('s-s3-endpoint','S3_ENDPOINT_URL');fill('s-s3-region','S3_REGION');fill('s-s3-bucket','S3_BUCKET');cfg('cfg-cal-key','CALCOM_API_KEY');fill('s-cal-event','CALCOM_EVENT_TYPE_ID');fill('s-cal-tz','CALCOM_TIMEZONE');cfg('cfg-gcal-json','GOOGLE_CALENDAR_SERVICE_ACCOUNT_JSON');cfg('cfg-gcal-id','GOOGLE_CALENDAR_ID');fill('s-gcal-id','GOOGLE_CALENDAR_ID');fill('s-gcal-duration','GOOGLE_CALENDAR_SLOT_DURATION');cfg('cfg-admin-token','ADMIN_TOKEN');cfg('cfg-deepgram','DEEPGRAM_API_KEY');fill('s-default-biz','DEFAULT_BUSINESS_NAME');fill('s-default-svc','DEFAULT_SERVICE_TYPE');fill('s-smtp-host','SMTP_HOST');cfg('cfg-smtp-host','SMTP_HOST');fill('s-smtp-port','SMTP_PORT');cfg('cfg-smtp-port','SMTP_PORT');fill('s-smtp-username','SMTP_USERNAME');cfg('cfg-smtp-username','SMTP_USERNAME');cfg('cfg-smtp-password','SMTP_PASSWORD');fill('s-smtp-from','SMTP_FROM');cfg('cfg-smtp-from','SMTP_FROM');fill('s-smtp-display-name','SMTP_DISPLAY_NAME');if(s.ENABLED_TOOLS&&s.ENABLED_TOOLS.value){try{const tools=JSON.parse(s.ENABLED_TOOLS.value);document.querySelectorAll('.tool-cb').forEach(cb=>{if(!cb.classList.contains('mandatory-tool')){cb.checked=tools.includes(cb.value)}})}catch(err){console.warn('Failed to parse ENABLED_TOOLS',err)}}updateSettingsHub(s);if(_settingsSection!=='hub')openSettingsPanel(_settingsSection)}catch(e){console.warn('Settings failed',e);toast('Backend unavailable: failed to load settings','err')}}
+async function loadSettings() {
+  try {
+    if ($('settings-load-error')) $('settings-load-error').style.display = 'none';
+    // Load current profile to get billing mode
+    const profile = await api('/api/profile');
+    const isManaged = profile.billing_mode === 'MANAGED';
+    
+    // Update select dataset currentMode
+    const modeSelect = $('billing-mode-select');
+    if (modeSelect) {
+      modeSelect.dataset.currentMode = profile.billing_mode;
+      modeSelect.value = profile.billing_mode;
+    }
+
+    if (isManaged) {
+      $('managed-settings-view').style.display = 'block';
+      $('byok-settings-view').style.display = 'none';
+      
+      // Load managed pool assignments table
+      const tbody = $('tenant-managed-pool-tbody');
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="5"><span class="spinner"></span> Loading pool assignments...</td></tr>';
+      
+      const res = await fetch('/api/billing/pool');
+      if (res.ok) {
+        const data = await res.json();
+        const providers = ['google', 'livekit', 'sip', 'smtp', 'twilio', 'calendar'];
+        tbody.innerHTML = providers.map(provider => {
+          const entry = data[provider] || {};
+          let provLabel = provider.toUpperCase();
+          if (provider === 'google') provLabel = 'Gemini';
+          
+          let keyName = entry.name ? `<strong>${esc(entry.name)}</strong>` : '<span style="color:var(--muted)">Autonova default key</span>';
+          let healthColor = 'var(--muted)';
+          let healthText = (entry.health_status || 'UNKNOWN').toUpperCase();
+          if (entry.health_status === 'healthy') healthColor = 'var(--success)';
+          if (entry.health_status === 'failed' || entry.health_status === 'degraded') healthColor = 'var(--danger)';
+          
+          return `<tr>
+            <td><strong>${provLabel}</strong></td>
+            <td>${keyName}</td>
+            <td><span style="color:${healthColor}; font-weight:700;">${healthText}</span></td>
+            <td>${entry.is_default ? '<span class="badge badge-booked">DEFAULT FALLBACK</span>' : '<span class="badge badge-callback_requested">CUSTOM ROUTE</span>'}</td>
+            <td style="color:var(--muted)">${esc(entry.assigned_by || 'System')}</td>
+          </tr>`;
+        }).join('');
+      } else {
+        tbody.innerHTML = '<tr class="empty-row"><td colspan="5" style="color:var(--danger)">Failed to load managed assignments.</td></tr>';
+      }
+    } else {
+      $('managed-settings-view').style.display = 'none';
+      $('byok-settings-view').style.display = 'block';
+      
+      const s = await api('/api/settings');
+      const fill = (id, k) => {
+        const e = $(id);
+        if (e && s[k]) e.value = s[k].value || '';
+      };
+      const cfg = (id, k) => {
+        const e = $(id);
+        if (!e) return;
+        const ok = s[k]?.configured;
+        e.textContent = ok ? 'OK' : '!';
+        e.className = 'cfg-badge ' + (ok ? 'cfg-ok' : 'cfg-missing');
+      };
+      fill('s-lk-url','LIVEKIT_URL');
+      cfg('cfg-lk-url','LIVEKIT_URL');
+      fill('s-lk-key','LIVEKIT_API_KEY');
+      cfg('cfg-lk-key','LIVEKIT_API_KEY');
+      cfg('cfg-lk-secret','LIVEKIT_API_SECRET');
+      cfg('cfg-gapi','GOOGLE_API_KEY');
+      fill('s-gmodel','GEMINI_MODEL');
+      fill('s-gvoice','GEMINI_TTS_VOICE');
+      fill('s-realtime','USE_GEMINI_REALTIME');
+      fill('s-sip-domain','VOBIZ_SIP_DOMAIN');
+      cfg('cfg-sip-domain','VOBIZ_SIP_DOMAIN');
+      fill('s-sip-user','VOBIZ_USERNAME');
+      cfg('cfg-sip-user','VOBIZ_USERNAME');
+      cfg('cfg-sip-pass','VOBIZ_PASSWORD');
+      fill('s-sip-num','VOBIZ_OUTBOUND_NUMBER');
+      cfg('cfg-sip-num','VOBIZ_OUTBOUND_NUMBER');
+      fill('s-trunk','OUTBOUND_TRUNK_ID');
+      cfg('cfg-trunk','OUTBOUND_TRUNK_ID');
+      fill('s-transfer','DEFAULT_TRANSFER_NUMBER');
+      fill('s-twilio-sid','TWILIO_ACCOUNT_SID');
+      cfg('cfg-twilio-sid','TWILIO_ACCOUNT_SID');
+      cfg('cfg-twilio-tok','TWILIO_AUTH_TOKEN');
+      fill('s-twilio-from','TWILIO_FROM_NUMBER');
+      fill('s-supa-url','SUPABASE_URL');
+      cfg('cfg-supa-url','SUPABASE_URL');
+      cfg('cfg-supa-key','SUPABASE_SERVICE_KEY');
+      fill('s-s3-key','S3_ACCESS_KEY_ID');
+      cfg('cfg-s3-key','S3_ACCESS_KEY_ID');
+      cfg('cfg-s3-secret','S3_SECRET_ACCESS_KEY');
+      fill('s-s3-endpoint','S3_ENDPOINT_URL');
+      fill('s-s3-region','S3_REGION');
+      fill('s-s3-bucket','S3_BUCKET');
+      cfg('cfg-cal-key','CALCOM_API_KEY');
+      fill('s-cal-event','CALCOM_EVENT_TYPE_ID');
+      fill('s-cal-tz','CALCOM_TIMEZONE');
+      cfg('cfg-gcal-json','GOOGLE_CALENDAR_SERVICE_ACCOUNT_JSON');
+      cfg('cfg-gcal-id','GOOGLE_CALENDAR_ID');
+      fill('s-gcal-id','GOOGLE_CALENDAR_ID');
+      fill('s-gcal-duration','GOOGLE_CALENDAR_SLOT_DURATION');
+      cfg('cfg-admin-token','ADMIN_TOKEN');
+      cfg('cfg-deepgram','DEEPGRAM_API_KEY');
+      fill('s-default-biz','DEFAULT_BUSINESS_NAME');
+      fill('s-default-svc','DEFAULT_SERVICE_TYPE');
+      fill('s-smtp-host','SMTP_HOST');
+      cfg('cfg-smtp-host','SMTP_HOST');
+      fill('s-smtp-port','SMTP_PORT');
+      cfg('cfg-smtp-port','SMTP_PORT');
+      fill('s-smtp-username','SMTP_USERNAME');
+      cfg('cfg-smtp-username','SMTP_USERNAME');
+      cfg('cfg-smtp-password','SMTP_PASSWORD');
+      fill('s-smtp-from','SMTP_FROM');
+      cfg('cfg-smtp-from','SMTP_FROM');
+      fill('s-smtp-display-name','SMTP_DISPLAY_NAME');
+      
+      if (s.ENABLED_TOOLS && s.ENABLED_TOOLS.value) {
+        try {
+          const tools = JSON.parse(s.ENABLED_TOOLS.value);
+          document.querySelectorAll('.tool-cb').forEach(cb => {
+            if (!cb.classList.contains('mandatory-tool')) {
+              cb.checked = tools.includes(cb.value);
+            }
+          });
+        } catch(err) {
+          console.warn('Failed to parse ENABLED_TOOLS', err);
+        }
+      }
+      updateSettingsHub(s);
+      if (_settingsSection !== 'hub') openSettingsPanel(_settingsSection);
+    }
+  } catch(e) {
+    console.warn('Settings failed', e);
+    if ($('settings-load-error')) {
+      $('settings-load-error').style.display = 'block';
+      $('settings-error-text').textContent = e.message || 'Network error loading configuration from the server.';
+    }
+    if ($('managed-settings-view')) $('managed-settings-view').style.display = 'none';
+    if ($('byok-settings-view')) $('byok-settings-view').style.display = 'none';
+    toast('Backend unavailable: failed to load settings', 'err');
+  }
+}
 async function saveGroup(g,btn=null){const map={livekit:{LIVEKIT_URL:'s-lk-url',LIVEKIT_API_KEY:'s-lk-key',LIVEKIT_API_SECRET:'s-lk-secret'},gemini:{GOOGLE_API_KEY:'s-gapi',GEMINI_MODEL:'s-gmodel',GEMINI_TTS_VOICE:'s-gvoice',USE_GEMINI_REALTIME:'s-realtime'},vobiz:{VOBIZ_SIP_DOMAIN:'s-sip-domain',VOBIZ_USERNAME:'s-sip-user',VOBIZ_PASSWORD:'s-sip-pass',VOBIZ_OUTBOUND_NUMBER:'s-sip-num',OUTBOUND_TRUNK_ID:'s-trunk',DEFAULT_TRANSFER_NUMBER:'s-transfer'},twilio:{TWILIO_ACCOUNT_SID:'s-twilio-sid',TWILIO_AUTH_TOKEN:'s-twilio-tok',TWILIO_FROM_NUMBER:'s-twilio-from'},s3:{SUPABASE_URL:'s-supa-url',SUPABASE_SERVICE_KEY:'s-supa-key',S3_ACCESS_KEY_ID:'s-s3-key',S3_SECRET_ACCESS_KEY:'s-s3-secret',S3_ENDPOINT_URL:'s-s3-endpoint',S3_REGION:'s-s3-region',S3_BUCKET:'s-s3-bucket'},calcom:{CALCOM_API_KEY:'s-cal-key',CALCOM_EVENT_TYPE_ID:'s-cal-event',CALCOM_TIMEZONE:'s-cal-tz'},gcal:{GOOGLE_CALENDAR_SERVICE_ACCOUNT_JSON:'s-gcal-json',GOOGLE_CALENDAR_ID:'s-gcal-id',GOOGLE_CALENDAR_SLOT_DURATION:'s-gcal-duration'},advanced:{DEEPGRAM_API_KEY:'s-deepgram',DEFAULT_BUSINESS_NAME:'s-default-biz',DEFAULT_SERVICE_TYPE:'s-default-svc'},email:{SMTP_HOST:'s-smtp-host',SMTP_PORT:'s-smtp-port',SMTP_USERNAME:'s-smtp-username',SMTP_PASSWORD:'s-smtp-password',SMTP_FROM:'s-smtp-from',SMTP_DISPLAY_NAME:'s-smtp-display-name'}},settings={};Object.entries(map[g]||{}).forEach(([k,id])=>{const v=$(id)?.value?.trim();if(v)settings[k]=v});if(btn)setButtonLoading(btn,true,'Saving...');try{const r=await apiPost('/api/settings',{settings});toast(r.ok?`${g} settings saved`:'Save failed',r.ok?'ok':'err');if(r.ok){loadSettings();loadLiveConfig()}}catch(e){console.warn('Settings save failed',e);toast(e.message||'Backend unavailable: settings not saved','err')}finally{if(btn)setButtonLoading(btn,false)}}
 async function changeAdminToken(btn=null){showErr('admin-token-err','');const cur=$('admin-current-token')?.value||'',next=$('admin-new-token')?.value||'',confirm=$('admin-confirm-token')?.value||'';if(next.length<8){showErr('admin-token-err','New token must be at least 8 characters.');return}if(next!==confirm){showErr('admin-token-err','New token and confirmation do not match.');return}if($('cfg-admin-token')?.classList.contains('cfg-ok')&&!cur){showErr('admin-token-err','Current admin token is required.');return}if(btn)setButtonLoading(btn,true,'Saving...');try{const r=await apiPost('/api/admin/change-token',{current_token:cur,new_token:next});if(!r.ok){showErr('admin-token-err',await responseMessage(r));toast('Admin token change failed','err');return}localStorage.setItem(AUTH_KEY,next);['admin-current-token','admin-new-token','admin-confirm-token'].forEach(id=>{if($(id))$(id).value=''});toast('Admin token updated','ok');loadSettings()}catch(e){showErr('admin-token-err',e.message||'Token update failed')}finally{if(btn)setButtonLoading(btn,false)}}
 window.createSIPTrunk=async()=>{const b=document.querySelector('[onclick="createSIPTrunk()"]');b.disabled=true;b.textContent='Creating...';try{const r=await fetch('/api/setup/trunk',{method:'POST'}),d=await r.json();if(r.ok){$('trunk-result').textContent=`Trunk created: ${d.trunk_id}`;toast('SIP trunk created','ok');loadSettings()}else toast(d.detail||'Trunk creation failed','err')}finally{b.disabled=false;b.textContent='Create SIP Trunk in LiveKit'}};window.saveToolToggles=async()=>{const mandatory=['check_availability','book_appointment','end_call'],checked=[...document.querySelectorAll('.tool-cb:checked')].map(cb=>cb.value),value=JSON.stringify([...new Set([...mandatory,...checked])]);const r=await apiPost('/api/settings',{settings:{ENABLED_TOOLS:value}});toast(r.ok?'Tool settings saved':'Save failed',r.ok?'ok':'err')};
@@ -3437,6 +3729,12 @@ function setupKbDropzone() {
 }
 
 // ── Tenant Billing & Wallet JS Operations ──
+// ── Tenant Billing & Wallet JS Operations ──
+let allLedgerTransactions = [];
+let filteredTransactionsList = [];
+let aggregatedUsageData = { current_month: {}, lifetime: {} };
+let currentUsagePeriod = 'month'; // 'month' or 'lifetime'
+
 async function loadBillingTab() {
   const ledgerTb = $('billing-ledger-tbody');
   if (ledgerTb) ledgerTb.innerHTML = '<tr class="empty-row"><td colspan="6"><span class="spinner"></span> Loading transactions...</td></tr>';
@@ -3453,6 +3751,7 @@ async function loadBillingTab() {
     // Update Billing Mode dropdown & notice
     const modeSelect = $('billing-mode-select');
     if (modeSelect) {
+      modeSelect.dataset.currentMode = profile.billing_mode || 'MANAGED';
       modeSelect.value = profile.billing_mode || 'MANAGED';
     }
     
@@ -3473,49 +3772,147 @@ async function loadBillingTab() {
       }
     }
     
-    // 2. Fetch Usage summary
-    const usage = await api('/api/billing/usage');
-    if ($('billing-usage-outbound')) $('billing-usage-outbound').textContent = usage.calls_attempted ?? 0;
-    if ($('billing-usage-connected')) $('billing-usage-connected').textContent = usage.calls_connected ?? 0;
-    if ($('billing-usage-minutes')) $('billing-usage-minutes').textContent = (usage.talk_seconds ? (usage.talk_seconds / 60).toFixed(1) : '0.0') + 'm';
-    if ($('billing-usage-bookings')) $('billing-usage-bookings').textContent = usage.appointments_booked ?? 0;
+    // 2. Fetch Aggregated Usage
+    const usageRes = await fetch('/api/billing/usage/aggregated');
+    if (usageRes.ok) {
+      aggregatedUsageData = await usageRes.json();
+      updateUsageDisplay();
+    }
     
     // 3. Fetch Transaction ledger history
     const transactions = await api('/api/billing/transactions');
-    if (!ledgerTb) return;
+    allLedgerTransactions = Array.isArray(transactions) ? transactions : [];
     
-    if (!transactions.length) {
-      ledgerTb.innerHTML = '<tr class="empty-row"><td colspan="6">No transaction ledger recorded.</td></tr>';
-      return;
-    }
-    
-    ledgerTb.innerHTML = transactions.map(t => {
-      let typeBadge = '';
-      if (t.transaction_type === 'credit') {
-        typeBadge = '<span class="badge badge-booked">CREDIT</span>';
-      } else if (t.transaction_type === 'debit') {
-        typeBadge = '<span class="badge badge-failed">DEBIT</span>';
-      } else {
-        typeBadge = `<span class="badge badge-unknown">${esc(t.transaction_type)}</span>`;
-      }
-      
-      const amtColor = t.transaction_type === 'credit' ? 'var(--success)' : 'var(--danger)';
-      const prefix = t.transaction_type === 'credit' ? '+' : '-';
-      
-      return `<tr>
-        <td style="color:var(--muted)">${fmtTs(t.created_at)}</td>
-        <td>${typeBadge}</td>
-        <td><strong>${esc(t.event_name)}</strong></td>
-        <td style="color:${amtColor}; font-weight:600">${prefix}Rs ${(t.amount ?? 0.0).toFixed(2)}</td>
-        <td>Rs ${(t.balance_before ?? 0.0).toFixed(2)}</td>
-        <td>Rs ${(t.balance_after ?? 0.0).toFixed(2)}</td>
-      </tr>`;
-    }).join('');
+    // Apply filters client side
+    filterTransactions('all');
     
   } catch (err) {
     console.error("loadBillingTab error:", err);
     if (ledgerTb) ledgerTb.innerHTML = '<tr class="empty-row"><td colspan="6" style="color:var(--danger)">Failed to load billing metrics.</td></tr>';
   }
+}
+
+function updateUsageDisplay() {
+  const period = currentUsagePeriod || 'month';
+  const data = period === 'month' ? (aggregatedUsageData.current_month || {}) : (aggregatedUsageData.lifetime || {});
+  
+  if ($('billing-usage-outbound')) $('billing-usage-outbound').textContent = data.outbound_calls ?? 0;
+  if ($('billing-usage-connected')) $('billing-usage-connected').textContent = data.connected_calls ?? 0;
+  
+  const minutes = parseFloat(data.total_call_minutes ?? 0.0);
+  if ($('billing-usage-minutes')) $('billing-usage-minutes').textContent = minutes.toFixed(1) + 'm';
+  if ($('billing-usage-bookings')) $('billing-usage-bookings').textContent = data.appointments_booked ?? 0;
+  if ($('billing-usage-emails')) $('billing-usage-emails').textContent = data.emails_sent ?? 0;
+}
+
+function toggleUsagePeriod(period) {
+  currentUsagePeriod = period;
+  updateUsageDisplay();
+}
+
+function filterTransactions(filterType, btn = null) {
+  // Update button active state
+  if (btn) {
+    const wrap = $('tx-filter-buttons-wrap');
+    if (wrap) {
+      wrap.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+    }
+    btn.classList.add('active');
+  }
+
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+  filteredTransactionsList = allLedgerTransactions.filter(t => {
+    const tDate = new Date(t.created_at);
+    switch (filterType) {
+      case 'today':
+        return tDate >= startOfToday;
+      case 'month':
+        return tDate >= startOfMonth;
+      case 'credits':
+        return t.type === 'credit';
+      case 'debits':
+        return t.type === 'debit';
+      case 'calls':
+        return t.event === 'call_attempt' || t.event === 'call_minutes' || t.event === 'outbound_call';
+      case 'topups':
+        return t.event === 'manual_topup' || t.event === 'topup' || t.event === 'credit_grant';
+      case 'all':
+      default:
+        return true;
+    }
+  });
+
+  renderTransactionLedger();
+}
+
+function renderTransactionLedger() {
+  const ledgerTb = $('billing-ledger-tbody');
+  if (!ledgerTb) return;
+
+  if (!filteredTransactionsList.length) {
+    ledgerTb.innerHTML = '<tr class="empty-row"><td colspan="6">No transaction ledger matching filters.</td></tr>';
+    return;
+  }
+
+  ledgerTb.innerHTML = filteredTransactionsList.map((t, idx) => {
+    let typeBadge = '';
+    if (t.type === 'credit') {
+      typeBadge = '<span class="badge badge-booked">CREDIT</span>';
+    } else if (t.type === 'debit') {
+      typeBadge = '<span class="badge badge-failed">DEBIT</span>';
+    } else {
+      typeBadge = `<span class="badge badge-unknown">${esc(t.type || 'UNKNOWN')}</span>`;
+    }
+    
+    const amtColor = t.type === 'credit' ? 'var(--success)' : 'var(--danger)';
+    const prefix = t.type === 'credit' ? '+' : '-';
+    
+    // Clicking row triggers detailed modal
+    return `<tr onclick="openTxModal(${idx})" style="cursor:pointer;" class="clickable-row">
+      <td style="color:var(--muted)">${fmtTs(t.created_at)}</td>
+      <td>${typeBadge}</td>
+      <td><strong>${esc(t.event)}</strong></td>
+      <td style="color:${amtColor}; font-weight:600">${prefix}Rs ${(t.amount ?? 0.0).toFixed(2)}</td>
+      <td>Rs ${(t.balance_before ?? 0.0).toFixed(2)}</td>
+      <td>Rs ${(t.balance_after ?? 0.0).toFixed(2)}</td>
+    </tr>`;
+  }).join('');
+}
+
+function openTxModal(idx) {
+  const t = filteredTransactionsList[idx];
+  if (!t) return;
+
+  $('tx-detail-date').textContent = fmtTs(t.created_at);
+  $('tx-detail-event').textContent = (t.event || '').toUpperCase();
+  $('tx-detail-amount').textContent = `Rs ${(t.amount ?? 0.0).toFixed(2)} (${(t.type || '').toUpperCase()})`;
+  $('tx-detail-before').textContent = `Rs ${(t.balance_before ?? 0.0).toFixed(2)}`;
+  $('tx-detail-after').textContent = `Rs ${(t.balance_after ?? 0.0).toFixed(2)}`;
+  $('tx-detail-desc').textContent = t.description || 'No description provided.';
+
+  // If there are call specific fields
+  const meta = typeof t.metadata === 'string' ? JSON.parse(t.metadata || '{}') : (t.metadata || {});
+  
+  if (meta.call_id || meta.duration || meta.provider || meta.pool_id) {
+    $('tx-call-details').style.display = 'block';
+    $('tx-detail-callid').textContent = meta.call_id || 'N/A';
+    $('tx-detail-duration').textContent = meta.duration ? `${meta.duration} seconds` : 'N/A';
+    $('tx-detail-provider').textContent = meta.provider || 'N/A';
+    $('tx-detail-pool').textContent = meta.pool_name || meta.pool_id || 'Fallback Default';
+  } else {
+    $('tx-call-details').style.display = 'none';
+  }
+
+  $('tx-modal-backdrop').classList.add('open');
+  $('tx-modal').classList.add('open');
+}
+
+function closeTxModal() {
+  $('tx-modal-backdrop').classList.remove('open');
+  $('tx-modal').classList.remove('open');
 }
 
 async function addBillingDemoCredits(e) {
@@ -3546,18 +3943,112 @@ async function addBillingDemoCredits(e) {
 }
 
 async function updateBillingMode(mode) {
+  const select = $('billing-mode-select');
+  const currentMode = select.dataset.currentMode || 'MANAGED';
+  if (mode === currentMode) return;
+
+  let msg = "";
+  if (mode === "BYOK") {
+    msg = "You are switching to BYOK mode.\nAutonova managed APIs will no longer be used.\nYou must configure your own API credentials before making calls.\n\nAre you sure you want to proceed?";
+  } else {
+    msg = "You are switching to Managed mode.\nYour saved BYOK credentials will remain stored but will no longer be used.\n\nAre you sure you want to proceed?";
+  }
+
+  if (!confirm(msg)) {
+    select.value = currentMode;
+    return;
+  }
+
   try {
     const res = await apiPost('/api/tenant/billing-mode', { billing_mode: mode });
     if (res.ok) {
       toast(`Billing Mode updated to ${mode}`);
+      select.dataset.currentMode = mode;
       loadBillingTab();
+      loadSettings();
       loadLiveConfig();
     } else {
       const d = await res.json();
       toast(d.detail || 'Failed to update billing mode', 'err');
+      select.value = currentMode;
     }
   } catch (err) {
     toast('Network error updating billing mode', 'err');
+    select.value = currentMode;
+  }
+}
+
+async function testBYOKConnection(provider, btn) {
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Testing...';
+  }
+  const statusSpan = $(`byok-test-status-${provider}`);
+  if (statusSpan) {
+    statusSpan.textContent = 'Testing connection...';
+    statusSpan.style.color = 'var(--muted)';
+  }
+
+  try {
+    let payload = { provider: provider };
+    if (provider === 'livekit') {
+      payload.LIVEKIT_URL = $('s-lk-url')?.value;
+      payload.LIVEKIT_API_KEY = $('s-lk-key')?.value;
+      payload.LIVEKIT_API_SECRET = $('s-lk-secret')?.value;
+    } else if (provider === 'google') {
+      payload.GOOGLE_API_KEY = $('s-gapi')?.value;
+    } else if (provider === 'sip') {
+      payload.VOBIZ_SIP_DOMAIN = $('s-sip-domain')?.value;
+      payload.VOBIZ_USERNAME = $('s-sip-user')?.value;
+      payload.VOBIZ_PASSWORD = $('s-sip-pass')?.value;
+      payload.VOBIZ_OUTBOUND_NUMBER = $('s-sip-num')?.value;
+      payload.OUTBOUND_TRUNK_ID = $('s-trunk')?.value;
+    } else if (provider === 'twilio') {
+      payload.TWILIO_ACCOUNT_SID = $('s-twilio-sid')?.value;
+      payload.TWILIO_AUTH_TOKEN = $('s-twilio-tok')?.value;
+      payload.TWILIO_FROM_NUMBER = $('s-twilio-from')?.value;
+    } else if (provider === 'calendar') {
+      payload.GOOGLE_CALENDAR_SERVICE_ACCOUNT_JSON = $('s-gcal-json')?.value;
+      payload.GOOGLE_CALENDAR_ID = $('s-gcal-id')?.value;
+    } else if (provider === 'smtp') {
+      payload.SMTP_HOST = $('s-smtp-host')?.value;
+      payload.SMTP_PORT = parseInt($('s-smtp-port')?.value || 0);
+      payload.SMTP_USERNAME = $('s-smtp-username')?.value;
+      payload.SMTP_PASSWORD = $('s-smtp-password')?.value;
+      payload.SMTP_FROM = $('s-smtp-from')?.value;
+    }
+
+    const res = await fetch('/api/tenant/api-keys/test', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload)
+    });
+    
+    const data = await res.json();
+    if (res.ok && data.status === 'healthy') {
+      if (statusSpan) {
+        statusSpan.innerHTML = `✅ Healthy (Checked just now)`;
+        statusSpan.style.color = 'var(--success)';
+      }
+      toast('BYOK credential check succeeded');
+    } else {
+      if (statusSpan) {
+        statusSpan.innerHTML = `❌ Failed: ${esc(data.detail || 'check failed')}`;
+        statusSpan.style.color = 'var(--danger)';
+      }
+      toast(data.detail || 'BYOK credential check failed', 'err');
+    }
+  } catch (err) {
+    if (statusSpan) {
+      statusSpan.innerHTML = `❌ Error checking credentials`;
+      statusSpan.style.color = 'var(--danger)';
+    }
+    toast('Network error during BYOK test', 'err');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Test Connection';
+    }
   }
 }
 </script>

@@ -361,21 +361,50 @@ async def save_settings(data: dict) -> None:
 
 async def get_setting(key: str, default: str = "") -> str:
     tenant_id = get_current_tenant_id()
+    
+    # Check if this key is an API credential field
     if key in TENANT_API_KEY_FIELDS:
-        from billing import resolve_credential_from_pool
-        pool_val = await resolve_credential_from_pool(tenant_id, key)
-        if pool_val is not None:
-            return pool_val
-
-    if key in TENANT_API_KEY_FIELDS and tenant_id != DEFAULT_TENANT_ID:
+        from db import get_tenant
         tenant = await get_tenant(tenant_id)
-        if tenant and tenant.get("billing_mode") == "MANAGED":
-            tokens = set_request_context(DEFAULT_TENANT_ID, "", "TENANT_ADMIN")
+        billing_mode = tenant.get("billing_mode", "MANAGED") if tenant else "MANAGED"
+        
+        if billing_mode == "BYOK":
+            # BYOK: Tenant Keys -> Fail (never fallback to Managed, never use Default Pool, never leak platform credentials)
+            db = await _adb()
             try:
-                return await get_setting(key, default)
-            finally:
-                reset_request_context(tokens)
+                result = await db.table("settings").select("value").eq("tenant_id", tenant_id).eq("key", key).maybe_single().execute()
+                if result and getattr(result, "data", None) and result.data.get("value"):
+                    return result.data["value"]
+            except Exception as exc:
+                logger.warning(f"BYOK setting lookup failed: {exc}")
+            return ""  # Hard block fallback
+            
+        else:
+            # MANAGED: Assigned Pool -> Default Pool -> DB Settings Fallback -> Fail
+            from billing import resolve_credential_from_pool
+            pool_val = await resolve_credential_from_pool(tenant_id, key)
+            if pool_val is not None:
+                return pool_val
+                
+            # Local Settings Fallback in DB
+            db = await _adb()
+            try:
+                result = await db.table("settings").select("value").eq("tenant_id", tenant_id).eq("key", key).maybe_single().execute()
+                if result and getattr(result, "data", None) and result.data.get("value"):
+                    return result.data["value"]
+            except Exception:
+                pass
+                
+            # Default Tenant Settings Fallback in DB
+            if tenant_id != DEFAULT_TENANT_ID:
+                tokens = set_request_context(DEFAULT_TENANT_ID, "", "TENANT_ADMIN")
+                try:
+                    return await get_setting(key, default)
+                finally:
+                    reset_request_context(tokens)
+            return ""  # Hard block fallback
 
+    # Non-credential settings (e.g. system_prompt) use standard fallbacks
     db = await _adb()
     try:
         result = await db.table("settings").select("value").eq("tenant_id", tenant_id).eq("key", key).maybe_single().execute()
