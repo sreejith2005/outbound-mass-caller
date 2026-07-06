@@ -361,6 +361,12 @@ async def save_settings(data: dict) -> None:
 
 async def get_setting(key: str, default: str = "") -> str:
     tenant_id = get_current_tenant_id()
+    if key in TENANT_API_KEY_FIELDS:
+        from billing import resolve_credential_from_pool
+        pool_val = await resolve_credential_from_pool(tenant_id, key)
+        if pool_val is not None:
+            return pool_val
+
     if key in TENANT_API_KEY_FIELDS and tenant_id != DEFAULT_TENANT_ID:
         tenant = await get_tenant(tenant_id)
         if tenant and tenant.get("billing_mode") == "MANAGED":
@@ -640,6 +646,26 @@ async def finalize_call_session(
         duration_seconds=duration_seconds,
         recording_url=recording_url,
     )
+    
+    # Bill for the connected call (non-blocking task to avoid slowing down finalization)
+    try:
+        db = await _adb()
+        session_res = await db.table("call_sessions").select("tenant_id, direction").eq("id", call_session_id).maybe_single().execute()
+        if session_res and getattr(session_res, "data", None):
+            tenant_id = session_res.data.get("tenant_id")
+            direction = session_res.data.get("direction") or "outbound"
+            if tenant_id and duration_seconds > 0:
+                from billing import bill_connected_call
+                asyncio.create_task(
+                    bill_connected_call(
+                        tenant_id=tenant_id,
+                        call_session_id=call_session_id,
+                        duration_seconds=duration_seconds,
+                        direction=direction
+                    )
+                )
+    except Exception as exc:
+        logger.error(f"finalize_call_session billing failed: {exc}")
 
 async def save_transcript(room_name: str, speaker: str, message: str) -> None:
     if not (room_name and speaker and message):
@@ -1219,15 +1245,15 @@ async def get_tenant_branding(tenant_id: Optional[str] = None) -> dict:
     return res
 
 async def add_wallet_credits(tenant_id: str, amount: float, user_email: str = "", reason: str = "") -> dict:
-    if amount <= 0:
-        raise ValueError("amount must be greater than zero")
-    tenant = await get_tenant(tenant_id)
-    if not tenant:
-        raise ValueError("Tenant not found")
-    balance = float(tenant.get("wallet_balance") or 0.0) + float(amount)
-    updated = await update_tenant(tenant_id, {"wallet_balance": balance}, user_email)
-    await audit_log("Wallet Updated", tenant_id, {"action": "add", "amount": amount, "reason": reason, "balance": balance}, user_email)
-    return updated or {}
+    from billing import atomic_credit
+    res = await atomic_credit(
+        tenant_id=tenant_id,
+        amount=amount,
+        event="manual_topup",
+        user_email=user_email,
+        description=reason
+    )
+    return await get_tenant(tenant_id) or {}
 
 async def get_platform_pricing() -> dict:
     """Read platform pricing settings from the default tenant's settings rows."""
@@ -1297,32 +1323,48 @@ async def deduct_wallet_for_event(
     if amount <= 0:
         return None
     try:
-        updated = await deduct_wallet_credits(
-            tenant_id, amount, user_email,
-            reason=f"Auto-billing: {event_type} (Rs {amount:.2f})"
+        from billing import atomic_deduct
+        # Deduct atomically with the specific event type
+        res = await atomic_deduct(
+            tenant_id=tenant_id,
+            amount=amount,
+            event=event_type,
+            user_email=user_email,
+            description=f"Auto-billing: {event_type} (Rs {amount:.2f})",
+            allow_negative=False
         )
         await audit_log(
             "Wallet Auto-Deducted",
             tenant_id,
-            {"event": event_type, "amount": amount, "new_balance": float(updated.get("wallet_balance") or 0)},
+            {"event": event_type, "amount": amount, "new_balance": res["balance_after"]},
             user_email,
         )
-        return updated
+        
+        # Also increment monthly usage counters!
+        from billing import increment_usage
+        if "attempt" in event_type.lower():
+            await increment_usage(tenant_id, "outbound_calls")
+        if "campaign" in event_type.lower():
+            await increment_usage(tenant_id, "campaigns_run")
+            
+        return await get_tenant(tenant_id)
     except Exception as exc:
         logger.error(f"deduct_wallet_for_event failed: tenant={tenant_id} event={event_type} amount={amount} err={exc}")
         return None
 
 
 async def deduct_wallet_credits(tenant_id: str, amount: float, user_email: str = "", reason: str = "") -> dict:
-    if amount <= 0:
-        raise ValueError("amount must be greater than zero")
-    tenant = await get_tenant(tenant_id)
-    if not tenant:
-        raise ValueError("Tenant not found")
-    balance = float(tenant.get("wallet_balance") or 0.0) - float(amount)
-    updated = await update_tenant(tenant_id, {"wallet_balance": balance}, user_email)
-    await audit_log("Wallet Updated", tenant_id, {"action": "deduct", "amount": amount, "reason": reason, "balance": balance}, user_email)
-    return updated or {}
+    from billing import atomic_deduct
+    # Call atomic_deduct (which also records the transaction!)
+    res = await atomic_deduct(
+        tenant_id=tenant_id,
+        amount=amount,
+        event="manual_deduct",
+        user_email=user_email,
+        description=reason,
+        allow_negative=True
+    )
+    return await get_tenant(tenant_id) or {}
 
 async def get_tenant_api_keys(tenant_id: str) -> dict:
     db = await _adb()

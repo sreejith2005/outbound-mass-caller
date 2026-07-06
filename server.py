@@ -2467,5 +2467,176 @@ async def simulate_call():
     }
 
 
+# ── Billing Engine Phase 1 Request Models ─────────────────────────────────────
+
+class ApiPoolEntryRequest(BaseModel):
+    name: str
+    provider: str
+    credentials: dict
+    is_default: bool = False
+    max_tenants: Optional[int] = None
+
+class AssignPoolRequest(BaseModel):
+    pool_id: str
+
+
+# ── Billing Engine Phase 1 Endpoints ──────────────────────────────────────────
+
+@app.get("/api/billing/transactions")
+async def api_get_billing_transactions(limit: int = 50, offset: int = 0, event: Optional[str] = None):
+    tenant_id = get_current_tenant_id()
+    from billing import get_transaction_history
+    return await get_transaction_history(tenant_id, limit, offset, event)
+
+@app.get("/api/billing/usage")
+async def api_get_billing_usage(period: Optional[str] = None):
+    tenant_id = get_current_tenant_id()
+    from billing import get_usage_summary
+    return await get_usage_summary(tenant_id, period)
+
+@app.get("/api/billing/pool")
+async def api_get_billing_pool():
+    tenant_id = get_current_tenant_id()
+    from billing import get_tenant_assignments
+    return await get_tenant_assignments(tenant_id)
+
+
+# ── Super Admin Billing & API Pool Manager Endpoints ─────────────────────────
+
+@app.get("/api/super-admin/billing/transactions")
+async def api_super_admin_get_transactions(tenant_id: str, limit: int = 50, offset: int = 0, event: Optional[str] = None):
+    _require_super_admin()
+    from billing import get_transaction_history
+    return await get_transaction_history(tenant_id, limit, offset, event)
+
+@app.get("/api/super-admin/billing/usage")
+async def api_super_admin_get_usage(tenant_id: str, period: Optional[str] = None):
+    _require_super_admin()
+    from billing import get_usage_summary
+    return await get_usage_summary(tenant_id, period)
+
+@app.post("/api/super-admin/api-pool")
+async def api_super_admin_create_pool_entry(req: ApiPoolEntryRequest):
+    _require_super_admin()
+    from billing import create_api_pool_entry
+    try:
+        return await create_api_pool_entry(
+            name=req.name,
+            provider=req.provider,
+            credentials=req.credentials,
+            is_default=req.is_default,
+            max_tenants=req.max_tenants,
+            created_by=get_current_user_email()
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+@app.get("/api/super-admin/api-pool")
+async def api_super_admin_list_pool(provider: Optional[str] = None, active_only: bool = False):
+    _require_super_admin()
+    from billing import list_api_pool
+    return await list_api_pool(provider, active_only)
+
+@app.get("/api/super-admin/api-pool/{pool_id}")
+async def api_super_admin_get_pool_entry(pool_id: str):
+    _require_super_admin()
+    from billing import get_api_pool_entry
+    entry = await get_api_pool_entry(pool_id)
+    if not entry:
+        raise HTTPException(404, "API Pool entry not found")
+    return entry
+
+@app.put("/api/super-admin/api-pool/{pool_id}")
+async def api_super_admin_update_pool_entry(pool_id: str, updates: dict):
+    _require_super_admin()
+    from billing import update_api_pool_entry
+    entry = await update_api_pool_entry(pool_id, updates, get_current_user_email())
+    if not entry:
+        raise HTTPException(404, "API Pool entry not found")
+    return entry
+
+@app.delete("/api/super-admin/api-pool/{pool_id}")
+async def api_super_admin_delete_pool_entry(pool_id: str):
+    _require_super_admin()
+    from billing import delete_api_pool_entry
+    try:
+        ok = await delete_api_pool_entry(pool_id, get_current_user_email())
+        if not ok:
+            raise HTTPException(404, "API Pool entry not found")
+        return {"status": "success"}
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+@app.post("/api/super-admin/api-pool/{pool_id}/health")
+async def api_super_admin_check_pool_health(pool_id: str):
+    _require_super_admin()
+    from billing import check_pool_health
+    try:
+        return await check_pool_health(pool_id)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc))
+
+@app.post("/api/super-admin/api-pool/health")
+async def api_super_admin_check_all_health():
+    _require_super_admin()
+    from billing import check_all_pool_health
+    return await check_all_pool_health()
+
+@app.get("/api/super-admin/api-pool/health/summary")
+async def api_super_admin_get_health_summary():
+    _require_super_admin()
+    from billing import get_pool_health_summary
+    return await get_pool_health_summary()
+
+@app.post("/api/super-admin/tenants/{tenant_id}/api-pool/assign")
+async def api_super_admin_assign_pool(tenant_id: str, req: AssignPoolRequest):
+    _require_super_admin()
+    from billing import assign_pool_to_tenant
+    try:
+        return await assign_pool_to_tenant(tenant_id, req.pool_id, get_current_user_email())
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+@app.post("/api/super-admin/tenants/{tenant_id}/api-pool/unassign")
+async def api_super_admin_unassign_pool(tenant_id: str, provider: str):
+    _require_super_admin()
+    from billing import unassign_pool_from_tenant
+    ok = await unassign_pool_from_tenant(tenant_id, provider, get_current_user_email())
+    if not ok:
+        raise HTTPException(404, "Assignment not found")
+    return {"status": "success"}
+
+
+class BillingModeRequest(BaseModel):
+    billing_mode: str
+
+@app.post("/api/tenant/billing-mode")
+async def api_update_billing_mode(req: BillingModeRequest):
+    if req.billing_mode not in ("MANAGED", "BYOK"):
+        raise HTTPException(400, "Invalid billing mode. Must be MANAGED or BYOK")
+    
+    tenant_id = get_current_tenant_id()
+    db = await _adb()
+    
+    # Update the tenant's billing mode
+    result = await db.table("tenants").update({
+        "billing_mode": req.billing_mode,
+        "updated_at": _now()
+    }).eq("id", tenant_id).execute()
+    
+    if not (result.data or []):
+        raise HTTPException(404, "Tenant not found")
+        
+    await audit_log("Billing Mode Updated", tenant_id, {"billing_mode": req.billing_mode}, get_current_user_email())
+    return {"status": "success", "billing_mode": req.billing_mode}
+
+
+@app.get("/api/super-admin/tenants/{tenant_id}/api-pool")
+async def api_super_admin_get_tenant_assignments(tenant_id: str):
+    _require_super_admin()
+    from billing import get_tenant_assignments
+    return await get_tenant_assignments(tenant_id)
+
+
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=port)

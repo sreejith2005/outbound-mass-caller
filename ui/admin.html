@@ -162,6 +162,7 @@ tr:hover td{background:#f8fafc}
     <nav>
       <button class="nav-btn active" id="btn-dashboard" onclick="switchTab('dashboard')">Dashboard</button>
       <button class="nav-btn" id="btn-tenants" onclick="switchTab('tenants')">Tenants</button>
+      <button class="nav-btn" id="btn-api-pool" onclick="switchTab('api-pool')">API Pool Manager</button>
       <button class="nav-btn" id="btn-pricing" onclick="switchTab('pricing')">Pricing & Billing</button>
       <button class="nav-btn" id="btn-analytics" onclick="switchTab('analytics')">Analytics</button>
       <button class="nav-btn" id="btn-health" onclick="switchTab('health')">System Health</button>
@@ -309,6 +310,55 @@ tr:hover td{background:#f8fafc}
                 </tbody>
               </table>
             </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 7: API Pool Manager -->
+      <div id="section-api-pool" style="display:none">
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">Central API Key Pool</h3>
+            <button class="btn btn-primary btn-sm" onclick="openPoolCreateModal()">Add API Entry</button>
+          </div>
+          
+          <div class="table-toolbar" style="margin-top: 14px;">
+            <div class="filters">
+              <select id="pool-provider-filter" onchange="loadApiPool()" style="min-width: 180px;">
+                <option value="">All Providers</option>
+                <option value="livekit">LiveKit</option>
+                <option value="google">Google Gemini</option>
+                <option value="sip">SIP Telephony</option>
+                <option value="smtp">SMTP Email</option>
+                <option value="deepgram">Deepgram</option>
+                <option value="twilio">Twilio</option>
+                <option value="calendar">Google Calendar / Cal.com</option>
+              </select>
+            </div>
+            <div style="display: flex; gap: 8px;">
+              <button class="btn btn-secondary btn-sm" onclick="checkAllPoolHealth()">Run Health Check All</button>
+              <button class="btn btn-secondary btn-sm" onclick="loadApiPool()">Refresh</button>
+            </div>
+          </div>
+
+          <div class="tbl-wrap" style="margin-top: 10px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Provider</th>
+                  <th>Health Status</th>
+                  <th>Health Checked At</th>
+                  <th>Assigned Tenants</th>
+                  <th>Default</th>
+                  <th>Active</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="pool-tbody">
+                <tr class="empty-row"><td colspan="8">Loading pool entries...</td></tr>
+              </tbody>
+            </table>
           </div>
         </div>
       </div>
@@ -635,6 +685,58 @@ tr:hover td{background:#f8fafc}
   </form>
 </div>
 
+<!-- Create/Edit API Pool Modal -->
+<div id="pool-modal-backdrop" class="modal-backdrop" onclick="closePoolModal()"></div>
+<div id="pool-modal" class="modal" style="width: min(600px, 94vw)">
+  <h3 class="modal-title" id="pool-modal-title">Add API Entry</h3>
+  <form id="pool-entry-form" onsubmit="savePoolEntry(event)">
+    <input type="hidden" id="pm-id" value=""/>
+    <div class="form-group" style="margin-bottom:12px">
+      <label>Name</label>
+      <input id="pm-name" type="text" placeholder="e.g. LiveKit Production, Google Main" required/>
+    </div>
+    <div class="form-row" style="margin-bottom:12px">
+      <div class="form-group">
+        <label>Provider</label>
+        <select id="pm-provider" onchange="renderCredentialFields()" required>
+          <option value="livekit">LiveKit</option>
+          <option value="google">Google Gemini</option>
+          <option value="sip">SIP Telephony</option>
+          <option value="smtp">SMTP Email</option>
+          <option value="deepgram">Deepgram</option>
+          <option value="twilio">Twilio</option>
+          <option value="calendar">Google Calendar / Cal.com</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Max Assigned Tenants</label>
+        <input id="pm-max-tenants" type="number" placeholder="Unlimited (blank)"/>
+      </div>
+    </div>
+    <div class="form-row" style="margin-bottom:12px">
+      <div class="form-group" style="flex-direction:row; gap:8px; align-items:center;">
+        <input id="pm-default" type="checkbox"/>
+        <label for="pm-default" style="text-transform:none; font-weight:500;">Set as Default for MANAGED tenants</label>
+      </div>
+      <div class="form-group" style="flex-direction:row; gap:8px; align-items:center;">
+        <input id="pm-active" type="checkbox" checked/>
+        <label for="pm-active" style="text-transform:none; font-weight:500;">Active</label>
+      </div>
+    </div>
+    
+    <div class="section-label" style="margin-top:14px; margin-bottom:8px">Provider Credentials</div>
+    <div id="pool-credentials-container" style="max-height: 240px; overflow-y: auto; padding: 12px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 12px; background: var(--card2)">
+      <!-- Dynamic credentials fields based on provider -->
+    </div>
+
+    <div id="pool-err" class="auth-error" style="margin-bottom:12px"></div>
+    <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:14px">
+      <button class="btn btn-secondary btn-sm" type="button" onclick="closePoolModal()">Cancel</button>
+      <button class="btn btn-primary btn-sm" type="submit" id="pool-submit-btn">Save API Entry</button>
+    </div>
+  </form>
+</div>
+
 <!-- Tenant Details Drawer -->
 <div id="drawer-backdrop" class="drawer-backdrop" onclick="closeDrawer()"></div>
 <aside id="drawer" class="drawer">
@@ -649,6 +751,7 @@ tr:hover td{background:#f8fafc}
     <button class="tab-link active" onclick="switchDrawerTab('overview')">Overview</button>
     <button class="tab-link" onclick="switchDrawerTab('branding')">Branding</button>
     <button class="tab-link" onclick="switchDrawerTab('api-keys')">API Keys</button>
+    <button class="tab-link" onclick="switchDrawerTab('api-assignment')">API Assignment</button>
     <button class="tab-link" onclick="switchDrawerTab('wallet')">Wallet</button>
     <button class="tab-link" onclick="switchDrawerTab('usage')">Usage</button>
     <button class="tab-link" onclick="switchDrawerTab('audit-logs')">Audit Logs</button>
@@ -914,6 +1017,29 @@ tr:hover td{background:#f8fafc}
     <div id="drawer-tab-audit-logs" class="drawer-panel" style="display:none">
       <div id="tenant-audit-logs-container">
         <div style="padding:20px; text-align:center; color:var(--muted)">No logs found.</div>
+      </div>
+    </div>
+
+    <!-- Tab 7: API Assignment -->
+    <div id="drawer-tab-api-assignment" class="drawer-panel" style="display:none">
+      <div style="background:#eff6ff; border:1px solid #bfdbfe; padding:12px; border-radius:6px; color:#1e40af; margin-bottom:16px; font-size:13px">
+        <strong>API Pool Key Assignment</strong><br>
+        Assign central keys from the API Pool to this tenant. If in MANAGED mode, unassigned providers automatically fall back to the system defaults.
+      </div>
+      <div class="tbl-wrap">
+        <table style="min-width: 100%;">
+          <thead>
+            <tr>
+              <th>Provider</th>
+              <th>Assigned Pool Key</th>
+              <th>Health</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="drawer-api-assign-tbody">
+            <tr class="empty-row"><td colspan="4">Loading assignments...</td></tr>
+          </tbody>
+        </table>
       </div>
     </div>
 
@@ -1231,14 +1357,14 @@ function toast(m,t='success'){
 
 function switchTab(tab) {
   // Remove active class from all nav buttons
-  const navBtns = ['dashboard', 'tenants', 'pricing', 'analytics', 'health', 'activity'];
+  const navBtns = ['dashboard', 'tenants', 'api-pool', 'pricing', 'analytics', 'health', 'activity'];
   navBtns.forEach(btn => {
     const el = $(`btn-${btn}`);
     if (el) el.classList.remove('active');
   });
 
   // Hide all sections
-  const sections = ['dashboard', 'tenants', 'pricing', 'analytics', 'health', 'activity'];
+  const sections = ['dashboard', 'tenants', 'api-pool', 'pricing', 'analytics', 'health', 'activity'];
   sections.forEach(sec => {
     const el = $(`section-${sec}`);
     if (el) el.style.display = 'none';
@@ -1263,6 +1389,10 @@ function switchTab(tab) {
     if (pageTitle) pageTitle.textContent = 'Tenants Workspace';
     if (pageSubtitle) pageSubtitle.textContent = 'Manage active customer spaces, suspended accounts, and deleted tenants archive.';
     switchTenantsSubtab('active');
+  } else if (tab === 'api-pool') {
+    if (pageTitle) pageTitle.textContent = 'API Pool Manager';
+    if (pageSubtitle) pageSubtitle.textContent = 'Manage central API credential pools, check key health status, and review active client tenant mappings.';
+    loadApiPool();
   } else if (tab === 'pricing') {
     if (pageTitle) pageTitle.textContent = 'Platform Pricing & Billing';
     if (pageSubtitle) pageSubtitle.textContent = 'Configure standard usage fees, signup credits, and manual adjustments rules.';
@@ -1464,16 +1594,20 @@ function switchDrawerTab(tab) {
     links[2].classList.add('active');
     $('drawer-tab-api-keys').style.display = 'block';
     loadTenantApiKeys();
-  } else if(tab === 'wallet') {
+  } else if(tab === 'api-assignment') {
     links[3].classList.add('active');
+    $('drawer-tab-api-assignment').style.display = 'block';
+    loadTenantApiAssignments();
+  } else if(tab === 'wallet') {
+    links[4].classList.add('active');
     $('drawer-tab-wallet').style.display = 'block';
     loadTenantWallet();
   } else if(tab === 'usage') {
-    links[4].classList.add('active');
+    links[5].classList.add('active');
     $('drawer-tab-usage').style.display = 'block';
     loadTenantUsage();
   } else if(tab === 'audit-logs') {
-    links[5].classList.add('active');
+    links[6].classList.add('active');
     $('drawer-tab-audit-logs').style.display = 'block';
     loadTenantAuditLogs();
   }
@@ -2418,6 +2552,418 @@ function renderEmailLogs() {
 
 function filterEmailLogs() {
   renderEmailLogs();
+}
+
+// ── API Pool & Assignment Operations ──
+let apiPoolData = [];
+
+async function loadApiPool() {
+  const tb = $('pool-tbody');
+  if (tb) tb.innerHTML = '<tr class="empty-row"><td colspan="8"><span class="spinner"></span> Loading pool entries...</td></tr>';
+  
+  const providerFilter = $('pool-provider-filter')?.value || '';
+  try {
+    let url = '/api/super-admin/api-pool';
+    if (providerFilter) {
+      url += `?provider=${providerFilter}`;
+    }
+    const res = await fetch(url);
+    if (res.ok) {
+      const data = await res.json();
+      apiPoolData = Array.isArray(data) ? data : [];
+      renderApiPool();
+    } else {
+      if (tb) tb.innerHTML = '<tr class="empty-row"><td colspan="8" style="color:var(--danger)">Failed to load pool entries.</td></tr>';
+    }
+  } catch (err) {
+    console.error("loadApiPool error:", err);
+    if (tb) tb.innerHTML = '<tr class="empty-row"><td colspan="8" style="color:var(--danger)">Network error loading pool.</td></tr>';
+  }
+}
+
+function renderApiPool() {
+  const tb = $('pool-tbody');
+  if (!tb) return;
+  
+  if (!apiPoolData.length) {
+    tb.innerHTML = '<tr class="empty-row"><td colspan="8">No API pool entries found.</td></tr>';
+    return;
+  }
+  
+  tb.innerHTML = apiPoolData.map(e => {
+    let healthColor = 'var(--muted)';
+    let healthText = e.health_status || 'UNKNOWN';
+    if (healthText === 'healthy') healthColor = 'var(--success)';
+    if (healthText === 'failed') healthColor = 'var(--danger)';
+    
+    const isDefaultBadge = e.is_default ? '<span class="badge badge-booked">DEFAULT</span>' : '';
+    const isActiveBadge = e.is_active ? '<span class="badge badge-active">ACTIVE</span>' : '<span class="badge badge-voicemail">INACTIVE</span>';
+    
+    return `<tr>
+      <td><strong>${esc(e.name)}</strong></td>
+      <td><span class="badge badge-callback_requested">${esc(e.provider)}</span></td>
+      <td><span style="color:${healthColor}; font-weight:600; text-transform:uppercase; font-size:11px;">${esc(healthText)}</span></td>
+      <td style="color:var(--muted)">${fmtTs(e.health_checked_at)}</td>
+      <td><span class="badge" style="background:#f1f5f9; color:#475569">${e.assigned_tenants_count ?? 0}</span></td>
+      <td>${isDefaultBadge}</td>
+      <td>${isActiveBadge}</td>
+      <td>
+        <button class="btn btn-secondary btn-sm" onclick="openPoolEditModal('${e.id}')">Edit</button>
+        <button class="btn btn-secondary btn-sm" onclick="checkPoolHealth('${e.id}')">Check Health</button>
+        <button class="btn btn-secondary btn-sm" onclick="togglePoolActive('${e.id}', ${!e.is_active})">${e.is_active ? 'Disable' : 'Enable'}</button>
+        <button class="btn btn-danger btn-sm" onclick="deletePoolEntry('${e.id}', '${jsStr(e.name)}')">Delete</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function jsStr(s){return String(s||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'")}
+
+function openPoolCreateModal() {
+  $('pool-err').textContent = '';
+  $('pm-id').value = '';
+  $('pm-name').value = '';
+  $('pm-provider').value = 'livekit';
+  $('pm-provider').disabled = false;
+  $('pm-max-tenants').value = '';
+  $('pm-default').checked = false;
+  $('pm-active').checked = true;
+  $('pool-modal-title').textContent = 'Add Central API Entry';
+  renderCredentialFields();
+  $('pool-modal-backdrop').classList.add('open');
+  $('pool-modal').classList.add('open');
+}
+
+function closePoolModal() {
+  $('pool-modal-backdrop').classList.remove('open');
+  $('pool-modal').classList.remove('open');
+}
+
+const PROVIDER_FIELDS = {
+  livekit: [
+    { key: 'LIVEKIT_URL', label: 'LiveKit URL', type: 'text', placeholder: 'wss://...' },
+    { key: 'LIVEKIT_API_KEY', label: 'API Key', type: 'text', placeholder: 'devkey' },
+    { key: 'LIVEKIT_API_SECRET', label: 'API Secret', type: 'password', placeholder: 'secret' }
+  ],
+  google: [
+    { key: 'GOOGLE_API_KEY', label: 'Gemini API Key', type: 'password', placeholder: 'AIzaSy...' }
+  ],
+  sip: [
+    { key: 'VOBIZ_SIP_DOMAIN', label: 'SIP Domain', type: 'text', placeholder: 'sip.vobiz.ai' },
+    { key: 'VOBIZ_USERNAME', label: 'Username', type: 'text', placeholder: 'user' },
+    { key: 'VOBIZ_PASSWORD', label: 'Password', type: 'password', placeholder: 'pass' },
+    { key: 'VOBIZ_OUTBOUND_NUMBER', label: 'Outbound Caller ID', type: 'tel', placeholder: '+1...' },
+    { key: 'OUTBOUND_TRUNK_ID', label: 'Trunk ID', type: 'text', placeholder: 'ST_...' }
+  ],
+  smtp: [
+    { key: 'SMTP_HOST', label: 'SMTP Host', type: 'text', placeholder: 'smtp.gmail.com' },
+    { key: 'SMTP_PORT', label: 'SMTP Port', type: 'number', placeholder: '587' },
+    { key: 'SMTP_USERNAME', label: 'SMTP Username', type: 'text', placeholder: 'user@domain.com' },
+    { key: 'SMTP_PASSWORD', label: 'SMTP Password', type: 'password', placeholder: 'pass' },
+    { key: 'SMTP_FROM', label: 'From Address', type: 'email', placeholder: 'noreply@domain.com' },
+    { key: 'SMTP_DISPLAY_NAME', label: 'Sender Display Name', type: 'text', placeholder: 'Calling Agent' }
+  ],
+  deepgram: [
+    { key: 'DEEPGRAM_API_KEY', label: 'Deepgram API Key', type: 'password', placeholder: 'key...' }
+  ],
+  twilio: [
+    { key: 'TWILIO_ACCOUNT_SID', label: 'Account SID', type: 'text', placeholder: 'AC...' },
+    { key: 'TWILIO_AUTH_TOKEN', label: 'Auth Token', type: 'password', placeholder: 'token...' },
+    { key: 'TWILIO_FROM_NUMBER', label: 'From Phone Number', type: 'tel', placeholder: '+1...' }
+  ],
+  calendar: [
+    { key: 'GOOGLE_CALENDAR_SERVICE_ACCOUNT_JSON', label: 'Service Account JSON', type: 'password', placeholder: '{"type":"service_account",...}' },
+    { key: 'GOOGLE_CALENDAR_ID', label: 'Google Calendar ID', type: 'text', placeholder: 'primary' },
+    { key: 'GOOGLE_CALENDAR_SLOT_DURATION', label: 'Slot Duration (min)', type: 'number', placeholder: '30' }
+  ]
+};
+
+function renderCredentialFields(provider = null, existingCreds = null) {
+  const container = $('pool-credentials-container');
+  if (!container) return;
+  
+  const selectedProvider = provider || $('pm-provider').value;
+  const fields = PROVIDER_FIELDS[selectedProvider] || [];
+  
+  container.innerHTML = fields.map(f => {
+    const val = existingCreds ? (existingCreds[f.key] || '') : '';
+    const placeholderText = val ? '******** (Unchanged)' : (f.placeholder || '');
+    return `<div class="form-group" style="margin-bottom:10px">
+      <label>${esc(f.label)}</label>
+      <input type="${f.type}" data-key="${f.key}" placeholder="${esc(placeholderText)}" value=""/>
+    </div>`;
+  }).join('');
+}
+
+async function openPoolEditModal(id) {
+  $('pool-err').textContent = '';
+  try {
+    const res = await fetch(`/api/super-admin/api-pool/${id}`);
+    if (res.ok) {
+      const e = await res.json();
+      $('pm-id').value = e.id;
+      $('pm-name').value = e.name;
+      $('pm-provider').value = e.provider;
+      $('pm-provider').disabled = true; // Cannot change provider of existing entry
+      $('pm-max-tenants').value = e.max_assigned_tenants ?? '';
+      $('pm-default').checked = !!e.is_default;
+      $('pm-active').checked = !!e.is_active;
+      $('pool-modal-title').textContent = 'Edit Central API Entry';
+      
+      renderCredentialFields(e.provider, e.credentials || {});
+      $('pool-modal-backdrop').classList.add('open');
+      $('pool-modal').classList.add('open');
+    } else {
+      toast('Failed to load API pool entry details', 'error');
+    }
+  } catch (err) {
+    console.error("openPoolEditModal error:", err);
+    toast('Network error loading details', 'error');
+  }
+}
+
+async function savePoolEntry(e) {
+  e.preventDefault();
+  const id = $('pm-id').value;
+  const name = $('pm-name').value.trim();
+  const provider = $('pm-provider').value;
+  const maxTenantsVal = $('pm-max-tenants').value;
+  const maxTenants = maxTenantsVal === '' ? null : parseInt(maxTenantsVal);
+  const isDefault = $('pm-default').checked;
+  const isActive = $('pm-active').checked;
+  
+  // Extract credentials from container inputs
+  const creds = {};
+  const inputs = $('pool-credentials-container').querySelectorAll('input');
+  inputs.forEach(input => {
+    const key = input.dataset.key;
+    const val = input.value.trim();
+    if (val) {
+      creds[key] = val;
+    }
+  });
+  
+  const payload = {
+    name,
+    provider,
+    credentials: creds,
+    max_assigned_tenants: maxTenants,
+    is_default: isDefault,
+    is_active: isActive
+  };
+  
+  const btn = $('pool-submit-btn');
+  btn.disabled = true;
+  btn.textContent = 'Saving...';
+  
+  try {
+    let url = '/api/super-admin/api-pool';
+    let method = 'POST';
+    if (id) {
+      url += `/${id}`;
+      method = 'PUT';
+    }
+    
+    const res = await fetch(url, {
+      method,
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload)
+    });
+    
+    if (res.ok) {
+      toast(id ? 'API Entry updated' : 'API Entry created');
+      closePoolModal();
+      loadApiPool();
+    } else {
+      const data = await res.json();
+      $('pool-err').textContent = data.detail || 'Failed to save entry';
+    }
+  } catch (err) {
+    $('pool-err').textContent = 'Network error saving entry';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Save API Entry';
+  }
+}
+
+async function deletePoolEntry(id, name) {
+  if (!confirm(`Are you sure you want to delete API Entry "${name}"?`)) return;
+  try {
+    const res = await fetch(`/api/super-admin/api-pool/${id}`, { method: 'DELETE' });
+    if (res.ok) {
+      toast(`Deleted "${name}"`);
+      loadApiPool();
+    } else {
+      toast('Failed to delete API Entry', 'error');
+    }
+  } catch (err) {
+    toast('Network error deleting API Entry', 'error');
+  }
+}
+
+async function checkPoolHealth(id) {
+  toast('Running health check...', 'info');
+  try {
+    const res = await fetch(`/api/super-admin/api-pool/${id}/health`, { method: 'POST' });
+    if (res.ok) {
+      const result = await res.json();
+      toast(`Health Check Status: ${result.health_status.toUpperCase()}`);
+      loadApiPool();
+    } else {
+      toast('Health check failed', 'error');
+    }
+  } catch (err) {
+    toast('Network error during health check', 'error');
+  }
+}
+
+async function checkAllPoolHealth() {
+  toast('Running health checks on all pool keys...', 'info');
+  try {
+    const res = await fetch('/api/super-admin/api-pool/health', { method: 'POST' });
+    if (res.ok) {
+      toast('All health checks completed');
+      loadApiPool();
+    } else {
+      toast('Health check suite failed', 'error');
+    }
+  } catch (err) {
+    toast('Network error running health checks', 'error');
+  }
+}
+
+async function togglePoolActive(id, active) {
+  try {
+    const res = await fetch(`/api/super-admin/api-pool/${id}`, {
+      method: 'PUT',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ is_active: active })
+    });
+    if (res.ok) {
+      toast(active ? 'API Entry enabled' : 'API Entry disabled');
+      loadApiPool();
+    } else {
+      toast('Failed to update API entry status', 'error');
+    }
+  } catch (err) {
+    toast('Network error updating status', 'error');
+  }
+}
+
+// ── Tenant API Keys Assignment Tab ──
+async function loadTenantApiAssignments() {
+  const tbody = $('drawer-api-assign-tbody');
+  if (!tbody) return;
+  tbody.innerHTML = '<tr class="empty-row"><td colspan="4"><span class="spinner"></span> Loading assignments...</td></tr>';
+  
+  try {
+    const assignmentsRes = await fetch(`/api/super-admin/tenants/${activeTenantId}/api-pool`);
+    const poolRes = await fetch('/api/super-admin/api-pool');
+    
+    if (assignmentsRes.ok && poolRes.ok) {
+      const assignments = await assignmentsRes.json();
+      const allPoolKeys = await poolRes.json();
+      
+      const providers = ['livekit', 'google', 'sip', 'smtp', 'deepgram', 'twilio', 'calendar'];
+      
+      tbody.innerHTML = providers.map(provider => {
+        const assigned = assignments.find(a => a.provider === provider);
+        const assignedKeyName = assigned ? assigned.pool_entry_name : '<em>System Default / Not Override</em>';
+        
+        let healthBadge = '<span style="color:var(--muted)">-</span>';
+        if (assigned) {
+          const healthStatus = assigned.health_status || 'UNKNOWN';
+          let hColor = 'var(--muted)';
+          if (healthStatus === 'healthy') hColor = 'var(--success)';
+          if (healthStatus === 'failed') hColor = 'var(--danger)';
+          healthBadge = `<span style="color:${hColor}; font-weight:600; text-transform:uppercase; font-size:11px;">${esc(healthStatus)}</span>`;
+        }
+        
+        const activeKeysForProvider = allPoolKeys.filter(k => k.provider === provider && k.is_active);
+        const options = activeKeysForProvider.map(k => {
+          const isSelected = assigned && assigned.pool_entry_id === k.id;
+          return `<option value="${k.id}" ${isSelected ? 'selected' : ''}>${esc(k.name)}</option>`;
+        }).join('');
+        
+        const dropdownHtml = activeKeysForProvider.length > 0 ? 
+          `<select id="assign-select-${provider}" style="width:auto; padding:4px 8px; font-size:12px; margin-right:6px">
+             <option value="">-- Select central key --</option>
+             ${options}
+           </select>` : '<em>No active pool keys configured</em>';
+           
+        const assignAction = activeKeysForProvider.length > 0 ? 
+          `<button class="btn btn-secondary btn-sm" onclick="assignPoolKey('${provider}')">Assign</button>` : '';
+          
+        const unassignAction = assigned ? 
+          `<button class="btn btn-danger btn-sm" onclick="unassignPoolKey('${provider}')" style="margin-left:4px">Unassign</button>` : '';
+          
+        return `<tr>
+          <td><span class="badge badge-callback_requested">${esc(provider)}</span></td>
+          <td><strong>${assignedKeyName}</strong></td>
+          <td>${healthBadge}</td>
+          <td>
+            <div style="display:flex; align-items:center;">
+              ${dropdownHtml}
+              ${assignAction}
+              ${unassignAction}
+            </div>
+          </td>
+        </tr>`;
+      }).join('');
+      
+    } else {
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="4" style="color:var(--danger)">Failed to load data.</td></tr>';
+    }
+  } catch (err) {
+    console.error("loadTenantApiAssignments error:", err);
+    tbody.innerHTML = '<tr class="empty-row"><td colspan="4" style="color:var(--danger)">Network error.</td></tr>';
+  }
+}
+
+async function assignPoolKey(provider) {
+  const select = $(`assign-select-${provider}`);
+  if (!select) return;
+  const poolId = select.value;
+  if (!poolId) {
+    toast('Please select an API entry to assign', 'error');
+    return;
+  }
+  
+  try {
+    const res = await fetch(`/api/super-admin/tenants/${activeTenantId}/api-pool/assign`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ pool_entry_id: poolId, provider })
+    });
+    if (res.ok) {
+      toast('API Key assigned successfully');
+      loadTenantApiAssignments();
+      loadApiPool();
+    } else {
+      const data = await res.json();
+      toast(data.detail || 'Assignment failed', 'error');
+    }
+  } catch (err) {
+    toast('Network error during assignment', 'error');
+  }
+}
+
+async function unassignPoolKey(provider) {
+  try {
+    const res = await fetch(`/api/super-admin/tenants/${activeTenantId}/api-pool/unassign?provider=${provider}`, {
+      method: 'POST'
+    });
+    if (res.ok) {
+      toast('API Key unassigned successfully');
+      loadTenantApiAssignments();
+      loadApiPool();
+    } else {
+      const data = await res.json();
+      toast(data.detail || 'Unassignment failed', 'error');
+    }
+  } catch (err) {
+    toast('Network error during unassignment', 'error');
+  }
 }
 
 // Run bootstrap auth on load

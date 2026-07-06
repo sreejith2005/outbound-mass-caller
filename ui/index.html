@@ -501,6 +501,7 @@ aside#profile-drawer {
       <button class="tab-btn nav-direct" data-tab="crm" data-group="crm" onclick="switchTab('crm')"><span class="tab-icon">Cr</span>CRM</button>
       <button class="tab-btn nav-direct" data-tab="appointments" data-group="appointments" onclick="switchTab('appointments')"><span class="tab-icon">Ap</span>Appointments</button>
       <button class="tab-btn nav-direct" data-tab="analytics" data-group="analytics" onclick="switchTab('analytics')"><span class="tab-icon">An</span>Analytics</button>
+      <button class="tab-btn nav-direct" data-tab="billing" data-group="billing" onclick="switchTab('billing')"><span class="tab-icon">💳</span>Billing</button>
       <div class="nav-group" data-group="admin">
         <button class="nav-group-toggle" type="button" onclick="toggleNavGroup('admin')"><span class="tab-icon">Ad</span>Admin</button>
         <div class="nav-children">
@@ -1307,6 +1308,92 @@ Thank you,
       <div id="inbound-transcript-viewport" class="transcript-viewer" style="flex:1; overflow-y:auto; background:#020617; color:#cbd5e1; border:1px solid #1e293b; border-radius:8px; padding:18px; font-family:var(--mono); font-size:13px; margin-top:10px; min-height:360px;">
         <div class="empty-state" style="background:transparent;border-color:#334155;color:#94a3b8">No historical transcripts for inbound calls found.</div>
       </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ══════════════════ BILLING & WALLET ══════════════════ -->
+<div id="tab-billing" class="tab-panel">
+  <div class="section-label">Billing & Wallet Management</div>
+  
+  <div class="form-row" style="margin-bottom: 20px;">
+    <!-- Wallet Card -->
+    <div class="card" style="flex: 1; display: flex; flex-direction: column; justify-content: space-between; min-height: 220px;">
+      <div>
+        <div class="card-title">Wallet Balance</div>
+        <div style="font-size: 38px; font-weight: 700; color: var(--text); margin: 10px 0;" id="billing-wallet-balance">Rs 0.00</div>
+        
+        <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 12px;">
+          <span style="font-size: 13px; color: var(--muted)">Billing Mode:</span>
+          <select id="billing-mode-select" onchange="updateBillingMode(this.value)" style="width: auto; padding: 4px 8px; font-size: 12px; font-weight: 600; border-radius: 6px;">
+            <option value="MANAGED">MANAGED</option>
+            <option value="BYOK">BYOK (Bring Your Own Key)</option>
+          </select>
+        </div>
+        
+        <div id="billing-mode-notice" style="font-size:12px; padding:8px 10px; border-radius:6px; margin-bottom:12px;">
+          <!-- Dynamic billing mode alert -->
+        </div>
+      </div>
+      
+      <!-- Demo Add Credits Section -->
+      <div id="billing-add-credits-wrap">
+        <form onsubmit="addBillingDemoCredits(event)">
+          <div style="display: flex; gap: 8px;">
+            <input type="number" id="billing-amount-input" placeholder="Amount (e.g. 500)" min="1" max="10000" style="padding: 8px 10px;" required/>
+            <button type="submit" class="btn btn-secondary" style="white-space: nowrap; padding: 8px 14px;">Add Credits</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Usage Summary Card -->
+    <div class="card" style="flex: 1.2; min-height: 220px;">
+      <div class="card-title">Month-To-Date Platform Usage</div>
+      <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 10px;">
+        <div class="kpi" style="min-height: 70px; padding: 10px 14px; background: var(--bg);">
+          <div class="kpi-label" style="font-size: 11px; margin-bottom: 4px;">Outbound Attempts</div>
+          <div class="kpi-value blue" id="billing-usage-outbound" style="font-size: 22px;">0</div>
+        </div>
+        <div class="kpi" style="min-height: 70px; padding: 10px 14px; background: var(--bg);">
+          <div class="kpi-label" style="font-size: 11px; margin-bottom: 4px;">Connected Calls</div>
+          <div class="kpi-value green" id="billing-usage-connected" style="font-size: 22px;">0</div>
+        </div>
+        <div class="kpi" style="min-height: 70px; padding: 10px 14px; background: var(--bg);">
+          <div class="kpi-label" style="font-size: 11px; margin-bottom: 4px;">Total Call Minutes</div>
+          <div class="kpi-value blue" id="billing-usage-minutes" style="font-size: 22px;">0.0m</div>
+        </div>
+        <div class="kpi" style="min-height: 70px; padding: 10px 14px; background: var(--bg);">
+          <div class="kpi-label" style="font-size: 11px; margin-bottom: 4px;">Appointments Booked</div>
+          <div class="kpi-value green" id="billing-usage-bookings" style="font-size: 22px;">0</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Transaction Ledger Card -->
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <h3 class="card-title" style="margin:0">Transaction Ledger History</h3>
+      <button class="btn btn-secondary btn-sm" onclick="loadBillingTab()">Refresh</button>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date/Time</th>
+            <th>Type</th>
+            <th>Event / Description</th>
+            <th>Amount (Rs)</th>
+            <th>Balance Before</th>
+            <th>Balance After</th>
+          </tr>
+        </thead>
+        <tbody id="billing-ledger-tbody">
+          <tr class="empty-row"><td colspan="6">Loading transaction ledger...</td></tr>
+        </tbody>
+      </table>
     </div>
   </div>
 </div>
@@ -2801,7 +2888,7 @@ function fmtTs(ts){if(!ts)return'-';try{return new Date(ts).toLocaleString()}cat
 function togglePass(id,b){const i=$(id),show=i.type==='password';i.type=show?'text':'password';b.textContent=show?'Hide':'Show'}
 function toggleNavGroup(group){const el=document.querySelector(`.nav-group[data-group="${group}"]`);if(el)el.classList.toggle('open')}
 function setActiveNav(n,navTab=n){const active=document.querySelector(`.tab-btn[data-tab="${navTab}"]`)||document.querySelector(`.tab-btn[data-tab="${n}"]`);const group=active?.dataset.group;document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b===active));document.querySelectorAll('.nav-group').forEach(g=>g.classList.toggle('open',g.dataset.group===group));document.querySelectorAll('.nav-group-toggle').forEach(b=>b.classList.toggle('active',b.closest('.nav-group')?.dataset.group===group))}
-function switchTab(n,navTab=n){const labels={stats:['Dashboard','Operational overview of calls, activity, and system health.'],analytics:['Analytics','Review call performance, outcome mix, and trend charts.'],call:['Single Call','Run one outbound call from the console.'],batch:['Batch Call','Upload a CSV and dispatch calls in sequence.'],campaigns:['Campaigns','Create scheduled calling lists and review progress.'],calllogs:['Call Logs','Audit outcomes, recordings, and notes.'],transcripts:['Live Transcripts','Live call transcripts will appear here during active calls.'],agents:['Agents','Manage AI caller profiles, voices, and tools.'],knowledge:['Company Knowledge','Upload and manage tenant-wide documentation used by all agent sessions.'],prompt:['AI Prompt','Edit global instructions and supported placeholders.'],emailbooking:['Email Booking','Control appointment confirmation email behavior and templates.'],appointments:['Appointments','Review booked meetings and cancellations.'],crm:['CRM','See lead history and latest outcomes.'],logs:['Logs','Watch server and agent events.'],settings:['Settings','Configure integrations and credentials.'],setup:['Setup','Checklist and cost reference.'],inbound:['Inbound AI Receptionist','Monitor incoming calls and inbound agent activity.']};setActiveNav(n,navTab);document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));$(`tab-${n}`)?.classList.add('active');if($('page-title'))$('page-title').textContent=labels[n]?.[0]||'OutboundAI';if($('page-subtitle'))$('page-subtitle').textContent=labels[n]?.[1]||'';if(n==='stats'){loadStats();loadLiveConfig();loadRecentActivity();loadActiveCalls()}if(n==='analytics')loadStats();if(n==='campaigns')loadCampaigns();if(n==='agents')loadAgentProfiles();if(n==='knowledge')loadKnowledgeDocuments();if(n==='prompt')loadPrompt();if(n==='emailbooking')loadEmailBooking();if(n==='appointments')loadAppointments();if(n==='calllogs')loadCalls(1);if(n==='crm')loadCRM();if(n==='transcripts'){loadActiveCalls();loadTranscripts(true)}if(n==='settings'){backToSettingsHub();loadSettings()}if(n==='logs')loadLogs();if(n==='inbound')loadInboundData()}
+function switchTab(n,navTab=n){const labels={stats:['Dashboard','Operational overview of calls, activity, and system health.'],analytics:['Analytics','Review call performance, outcome mix, and trend charts.'],call:['Single Call','Run one outbound call from the console.'],batch:['Batch Call','Upload a CSV and dispatch calls in sequence.'],campaigns:['Campaigns','Create scheduled calling lists and review progress.'],calllogs:['Call Logs','Audit outcomes, recordings, and notes.'],transcripts:['Live Transcripts','Live call transcripts will appear here during active calls.'],agents:['Agents','Manage AI caller profiles, voices, and tools.'],knowledge:['Company Knowledge','Upload and manage tenant-wide documentation used by all agent sessions.'],prompt:['AI Prompt','Edit global instructions and supported placeholders.'],emailbooking:['Email Booking','Control appointment confirmation email behavior and templates.'],appointments:['Appointments','Review booked meetings and cancellations.'],crm:['CRM','See lead history and latest outcomes.'],logs:['Logs','Watch server and agent events.'],settings:['Settings','Configure integrations and credentials.'],setup:['Setup','Checklist and cost reference.'],inbound:['Inbound AI Receptionist','Monitor incoming calls and inbound agent activity.'],billing:['Billing & Wallet','View wallet balance, transactions ledger, usage summaries and billing mode settings.']};setActiveNav(n,navTab);document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));$(`tab-${n}`)?.classList.add('active');if($('page-title'))$('page-title').textContent=labels[n]?.[0]||'OutboundAI';if($('page-subtitle'))$('page-subtitle').textContent=labels[n]?.[1]||'';if(n==='stats'){loadStats();loadLiveConfig();loadRecentActivity();loadActiveCalls()}if(n==='analytics')loadStats();if(n==='campaigns')loadCampaigns();if(n==='agents')loadAgentProfiles();if(n==='knowledge')loadKnowledgeDocuments();if(n==='prompt')loadPrompt();if(n==='emailbooking')loadEmailBooking();if(n==='appointments')loadAppointments();if(n==='calllogs')loadCalls(1);if(n==='crm')loadCRM();if(n==='transcripts'){loadActiveCalls();loadTranscripts(true)}if(n==='settings'){backToSettingsHub();loadSettings()}if(n==='logs')loadLogs();if(n==='inbound')loadInboundData();if(n==='billing')loadBillingTab()}
 const _charts={};function _mkChart(id,type,data){const c=$(id);if(!c||typeof Chart==='undefined')return;if(_charts[id])_charts[id].destroy();_charts[id]=new Chart(c,{type,data,options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'}}}})}
 function _renderCharts(d){const C=['#5B5BD6','#16a34a','#f59e0b','#00b894','#ef4444','#64748b'];const o=d.outcomes||{},ol=Object.keys(o);_mkChart('chart-outcomes','doughnut',{labels:ol,datasets:[{data:Object.values(o),backgroundColor:C,borderWidth:0}]});const tl=d.timeline||[];_mkChart('chart-timeline','line',{labels:tl.map(x=>(x.date||'').slice(5)),datasets:[{label:'Calls',data:tl.map(x=>x.count),borderColor:'#5B5BD6',backgroundColor:'rgba(91,91,214,.10)',fill:true,tension:.35}]});const du=d.duration_by_outcome||{},dl=Object.keys(du);_mkChart('chart-duration','bar',{labels:dl,datasets:[{label:'Avg (s)',data:Object.values(du).map(v=>Math.round(v)),backgroundColor:C}]})}
 function setKpiLoading(){[['kpi-total','kpi-total-icon'],['kpi-booked','kpi-booked-icon'],['kpi-ni','kpi-ni-icon'],['kpi-rate','kpi-rate-icon'],['kpi-dur','kpi-dur-icon']].forEach(([valueId,iconId])=>{if($(valueId))$(valueId).textContent='—';if($(iconId)){$(iconId).className='kpi-icon';$(iconId).innerHTML='<span class="spinner"></span>'}})}
@@ -3347,6 +3434,131 @@ function setupKbDropzone() {
       uploadKbFile(input);
     }
   });
+}
+
+// ── Tenant Billing & Wallet JS Operations ──
+async function loadBillingTab() {
+  const ledgerTb = $('billing-ledger-tbody');
+  if (ledgerTb) ledgerTb.innerHTML = '<tr class="empty-row"><td colspan="6"><span class="spinner"></span> Loading transactions...</td></tr>';
+  
+  try {
+    // 1. Fetch profile/wallet state
+    const profile = await api('/api/profile');
+    
+    // Update balance
+    if ($('billing-wallet-balance')) {
+      $('billing-wallet-balance').textContent = `Rs ${(profile.wallet_balance ?? 0.0).toFixed(2)}`;
+    }
+    
+    // Update Billing Mode dropdown & notice
+    const modeSelect = $('billing-mode-select');
+    if (modeSelect) {
+      modeSelect.value = profile.billing_mode || 'MANAGED';
+    }
+    
+    const notice = $('billing-mode-notice');
+    if (notice) {
+      if (profile.billing_mode === 'BYOK') {
+        notice.style.background = '#fef2f2';
+        notice.style.border = '1px solid #fca5a5';
+        notice.style.color = '#991b1b';
+        notice.innerHTML = '<strong>BYOK Mode Active:</strong> Outbound calling uses your own custom API credentials configured in the Settings tab. Direct deductions from your platform wallet are disabled.';
+        $('billing-add-credits-wrap').style.display = 'none';
+      } else {
+        notice.style.background = '#ecfdf5';
+        notice.style.border = '1px solid #a7f3d0';
+        notice.style.color = '#065f46';
+        notice.innerHTML = '<strong>MANAGED Mode Active:</strong> Outbound calling uses Autonova\'s shared API credentials pool. Call attempts & bookings will be deducted from your wallet balance.';
+        $('billing-add-credits-wrap').style.display = 'block';
+      }
+    }
+    
+    // 2. Fetch Usage summary
+    const usage = await api('/api/billing/usage');
+    if ($('billing-usage-outbound')) $('billing-usage-outbound').textContent = usage.calls_attempted ?? 0;
+    if ($('billing-usage-connected')) $('billing-usage-connected').textContent = usage.calls_connected ?? 0;
+    if ($('billing-usage-minutes')) $('billing-usage-minutes').textContent = (usage.talk_seconds ? (usage.talk_seconds / 60).toFixed(1) : '0.0') + 'm';
+    if ($('billing-usage-bookings')) $('billing-usage-bookings').textContent = usage.appointments_booked ?? 0;
+    
+    // 3. Fetch Transaction ledger history
+    const transactions = await api('/api/billing/transactions');
+    if (!ledgerTb) return;
+    
+    if (!transactions.length) {
+      ledgerTb.innerHTML = '<tr class="empty-row"><td colspan="6">No transaction ledger recorded.</td></tr>';
+      return;
+    }
+    
+    ledgerTb.innerHTML = transactions.map(t => {
+      let typeBadge = '';
+      if (t.transaction_type === 'credit') {
+        typeBadge = '<span class="badge badge-booked">CREDIT</span>';
+      } else if (t.transaction_type === 'debit') {
+        typeBadge = '<span class="badge badge-failed">DEBIT</span>';
+      } else {
+        typeBadge = `<span class="badge badge-unknown">${esc(t.transaction_type)}</span>`;
+      }
+      
+      const amtColor = t.transaction_type === 'credit' ? 'var(--success)' : 'var(--danger)';
+      const prefix = t.transaction_type === 'credit' ? '+' : '-';
+      
+      return `<tr>
+        <td style="color:var(--muted)">${fmtTs(t.created_at)}</td>
+        <td>${typeBadge}</td>
+        <td><strong>${esc(t.event_name)}</strong></td>
+        <td style="color:${amtColor}; font-weight:600">${prefix}Rs ${(t.amount ?? 0.0).toFixed(2)}</td>
+        <td>Rs ${(t.balance_before ?? 0.0).toFixed(2)}</td>
+        <td>Rs ${(t.balance_after ?? 0.0).toFixed(2)}</td>
+      </tr>`;
+    }).join('');
+    
+  } catch (err) {
+    console.error("loadBillingTab error:", err);
+    if (ledgerTb) ledgerTb.innerHTML = '<tr class="empty-row"><td colspan="6" style="color:var(--danger)">Failed to load billing metrics.</td></tr>';
+  }
+}
+
+async function addBillingDemoCredits(e) {
+  e.preventDefault();
+  const input = $('billing-amount-input');
+  const amount = parseFloat(input.value || 0);
+  if (amount <= 0) {
+    toast('Please enter a valid amount', 'err');
+    return;
+  }
+  
+  try {
+    const res = await apiPost('/api/wallet/add', {
+      amount,
+      reason: "Tenant self-service wallet demo top-up"
+    });
+    if (res.ok) {
+      toast(`Added Rs ${amount.toFixed(2)} to demo wallet`);
+      input.value = '';
+      loadBillingTab();
+    } else {
+      const d = await res.json();
+      toast(d.detail || 'Wallet adjustment failed', 'err');
+    }
+  } catch (err) {
+    toast('Network error adjusting wallet', 'err');
+  }
+}
+
+async function updateBillingMode(mode) {
+  try {
+    const res = await apiPost('/api/tenant/billing-mode', { billing_mode: mode });
+    if (res.ok) {
+      toast(`Billing Mode updated to ${mode}`);
+      loadBillingTab();
+      loadLiveConfig();
+    } else {
+      const d = await res.json();
+      toast(d.detail || 'Failed to update billing mode', 'err');
+    }
+  } catch (err) {
+    toast('Network error updating billing mode', 'err');
+  }
 }
 </script>
 </body>
