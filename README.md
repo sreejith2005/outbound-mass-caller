@@ -453,25 +453,7 @@ python C:\Users\ratho\.gemini\antigravity-ide\brain\479eb371-8bfb-488a-950c-5f2b
 python C:\Users\ratho\.gemini\antigravity-ide\brain\479eb371-8bfb-488a-950c-5f2bb2905402\scratch\verify_billing_runtime.py
 ```
 
----
 
-## Screenshots
-
-Below are placeholders representing key layouts of the OutboundAI interface:
-
-### Dashboard
-![Dashboard](/docs/screenshots/dashboard.png)
-
-### Billing & Wallet
-![Billing](/docs/screenshots/billing.png)
-
-### API Pool
-![API Pool](/docs/screenshots/api-pool.png)
-
-### Setup & Integrations
-![Setup](/docs/screenshots/setup-integrations.png)
-
----
 
 ## License
 
